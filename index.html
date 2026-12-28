@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- black: 화면을 상태바 아래에서 시작 → 상단이 흐리게 덮이는 현상 방지 -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="디노 세븐">
 <meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
@@ -19,108 +20,124 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#000;color:#fff;
     font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;touch-action:manipulation}
-  button{font-family:inherit;color:inherit;border:none;background:none;padding:0;touch-action:manipulation}
+  button{font-family:inherit;color:inherit;border:none;background:none;padding:0;touch-action:manipulation;cursor:pointer}
   .app{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:480px;margin:0 auto;
-    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+    padding:calc(env(safe-area-inset-top) + 6px) 0 env(safe-area-inset-bottom)}
 
-  /* 상단 바 */
-  .top{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;height:46px}
-  .pill{height:30px;padding:0 12px;border-radius:15px;background:var(--chip);font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px}
-  .pill b{color:var(--y);font-weight:800}
-  .seg{display:flex;height:30px;border-radius:15px;background:var(--chip);padding:2px}
-  .seg button{padding:0 11px;border-radius:13px;font-size:12.5px;font-weight:700;color:var(--sub)}
+  /* 상단 */
+  .top{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;height:48px;gap:8px}
+  .seg{display:flex;height:32px;border-radius:16px;background:var(--chip);padding:2px;flex:none}
+  .seg button{padding:0 12px;border-radius:14px;font-size:13px;font-weight:700;color:var(--sub)}
   .seg button.on{background:#fff;color:#000}
-  .toptitle{font-size:12px;color:var(--sub);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+  .status{font-size:12px;color:var(--sub);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .status b{color:var(--y)}
+  .pill{height:32px;padding:0 13px;border-radius:16px;background:var(--chip);font-size:13px;font-weight:700;flex:none}
+  .pill.hold{background:#fff;color:#000}
 
   /* 뷰파인더 */
   .stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
-  .stage canvas{max-width:100%;max-height:100%;width:auto;height:auto;display:none}
-  .empty{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--sub);font-size:14px;text-align:center;line-height:1.6}
-  .empty .ring{width:86px;height:86px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center}
-  .empty svg{width:36px;height:36px}
+  #view{max-width:100%;max-height:100%;width:auto;height:auto;display:none}
+  video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .msg{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--sub);font-size:14px;text-align:center;line-height:1.6;padding:24px}
+  .msg .big{width:86px;height:86px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center}
+  .msg svg{width:36px;height:36px}
+  .msg .go{margin-top:4px;height:46px;padding:0 22px;border-radius:23px;background:var(--y);color:#000;font-size:15px;font-weight:800}
   .badge{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);font-size:12px;font-weight:700;
-    padding:5px 11px;border-radius:14px;display:none;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+    padding:5px 11px;border-radius:14px;display:none;white-space:nowrap}
   .badge.y{color:#000;background:var(--y)}
-  .overlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:14px;font-weight:600}
-  .bar{width:55%;height:5px;background:#333;border-radius:3px;overflow:hidden}
-  .bar i{display:block;height:100%;width:0;background:var(--y);transition:width .15s}
+  .flash{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .12s}
+  .flash.on{opacity:.75;transition:none}
 
   /* 조절 칩 + 다이얼 */
   .adj{display:flex;justify-content:center;gap:10px;padding:10px 0 2px}
   .chip{height:34px;padding:0 13px;border-radius:17px;background:var(--chip);display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700}
   .chip svg{width:16px;height:16px}
-  .chip .v{font-variant-numeric:tabular-nums;color:#fff}
+  .chip .v{font-variant-numeric:tabular-nums}
   .chip.on{background:rgba(255,214,10,.18);color:var(--y)}
-  .chip.on .v{color:var(--y)}
-  .dialwrap{position:relative;height:46px;margin-top:4px}
+  .dialwrap{position:relative;height:44px;margin-top:4px}
   .dial{position:absolute;inset:0;overflow-x:scroll;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
   .dial::-webkit-scrollbar{display:none}
-  .track{height:100%;background-clip:content-box;
-    background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.85) 0 2px,transparent 2px 60px),
-                     repeating-linear-gradient(90deg,rgba(255,255,255,.4) 0 1px,transparent 1px 12px);
-    background-size:100% 22px,100% 13px;background-position:0 12px,0 16.5px;background-repeat:repeat-x}
-  .mark{position:absolute;left:50%;top:6px;width:2px;height:32px;margin-left:-1px;background:var(--y);border-radius:1px;pointer-events:none}
-  .dialhint{text-align:center;font-size:10.5px;color:#666;height:14px}
+  .track{height:100%;background-origin:content-box;background-clip:content-box;
+    background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.85) 0 2px,transparent 2px 70px),
+                     repeating-linear-gradient(90deg,rgba(255,255,255,.4) 0 1px,transparent 1px 14px);
+    background-size:100% 22px,100% 13px;background-position:0 11px,0 15.5px;background-repeat:repeat-x}
+  .mark{position:absolute;left:50%;top:5px;width:2px;height:32px;margin-left:-1px;background:var(--y);border-radius:1px;pointer-events:none}
 
-  /* 모드 (사진/비디오처럼) */
-  .modes{display:flex;justify-content:center;gap:26px;padding:6px 0 4px;font-size:14px;font-weight:700;letter-spacing:.3px}
+  /* 모드 */
+  .modes{display:flex;justify-content:center;gap:26px;padding:4px 0 2px;font-size:14px;font-weight:700;letter-spacing:.3px}
   .modes button{color:#d0d0d4;padding:6px 2px}
   .modes button.on{color:var(--y)}
 
-  /* 하단: 앨범 · 셔터 · 원본 */
-  .bottom{display:flex;align-items:center;justify-content:space-between;padding:8px 32px 14px;height:108px}
-  .thumb{width:54px;height:54px;border-radius:10px;overflow:hidden;border:2px solid rgba(255,255,255,.85);background:#1c1c1e;display:flex;align-items:center;justify-content:center}
-  .thumb img{width:100%;height:100%;object-fit:cover;display:none}
+  /* 하단: 앨범 · 셔터 · 전환 */
+  .bottom{display:flex;align-items:center;justify-content:space-between;padding:6px 30px 12px;height:106px}
+  .thumb{position:relative;width:54px;height:54px;border-radius:10px;border:2px solid rgba(255,255,255,.85);background:#1c1c1e;display:flex;align-items:center;justify-content:center;overflow:visible}
+  .thumb img{width:100%;height:100%;object-fit:cover;border-radius:8px;display:none}
   .thumb svg{width:24px;height:24px;color:#ccc}
-  .shutter{width:78px;height:78px;border-radius:50%;border:4px solid #fff;display:flex;align-items:center;justify-content:center}
-  .shutter span{width:64px;height:64px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#000;
-    font-size:10.5px;font-weight:800;gap:1px;transition:transform .1s}
-  .shutter:active span{transform:scale(.9)}
-  .shutter svg{width:22px;height:22px}
+  .cnt{position:absolute;top:-8px;right:-10px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--y);color:#000;font-size:12px;font-weight:800;display:none;align-items:center;justify-content:center}
+  .shutter{width:80px;height:80px;border-radius:50%;border:4px solid #fff;display:flex;align-items:center;justify-content:center}
+  .shutter span{width:66px;height:66px;border-radius:50%;background:#fff;transition:transform .08s}
+  .shutter.press span{transform:scale(.86)}
   .shutter:disabled{opacity:.35}
-  .ab{width:54px;height:54px;border-radius:50%;background:var(--chip);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;gap:2px}
-  .ab svg{width:20px;height:20px}
-  .ab.hold{background:#fff;color:#000}
-  .ab:disabled{opacity:.35}
+  .flip{width:54px;height:54px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center}
+  .flip svg{width:26px;height:26px}
 
-  /* 저장 완료 시트 */
-  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:9}
-  .sheet{position:fixed;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;background:#1c1c1e;border-radius:22px 22px 0 0;z-index:10;
-    padding:10px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease}
-  .sheet.show{transform:none}
-  .grab{width:38px;height:5px;border-radius:3px;background:#3a3a3c;margin:0 auto 12px}
-  .sheet h3{margin:0 0 4px;font-size:17px}
-  .sheet .meta{font-size:12px;color:var(--sub);margin-bottom:12px}
-  .sheet .pic{width:100%;max-height:40vh;object-fit:contain;border-radius:12px;background:#000;display:block;
-    -webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
-  .sheet .hint{font-size:11.5px;color:var(--sub);text-align:center;margin:8px 0 12px;line-height:1.5}
-  .sbtn{width:100%;height:54px;border-radius:15px;font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center}
-  .sbtn.go{background:var(--y);color:#000}
-  .sbtn.ghost{color:var(--sub);height:44px;font-size:14px;margin-top:4px}
+  /* 앨범 */
+  .album{position:fixed;inset:0;background:#000;z-index:20;display:none;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 6px) 0 env(safe-area-inset-bottom)}
+  .album.show{display:flex}
+  .ahead{display:flex;align-items:center;justify-content:space-between;height:50px;padding:0 14px}
+  .ahead h2{margin:0;font-size:17px}
+  .ahead button{font-size:15px;font-weight:600;color:var(--y);min-width:52px;height:40px}
+  .ainfo{font-size:11.5px;color:var(--sub);padding:0 16px 8px}
+  .abtns{display:flex;gap:8px;padding:0 12px 10px}
+  .abtn{flex:1;height:46px;border-radius:13px;background:#1c1c1e;font-size:14px;font-weight:700}
+  .abtn.main{background:var(--y);color:#000}
+  .abtn:disabled{opacity:.35}
+  .grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:0 2px;align-content:start;-webkit-overflow-scrolling:touch}
+  .cell{position:relative;aspect-ratio:3/4;background:#111;overflow:hidden}
+  .cell img{width:100%;height:100%;object-fit:cover;display:block}
+  .cell .tag{position:absolute;left:4px;bottom:4px;font-size:10px;font-weight:800;padding:2px 5px;border-radius:6px;background:rgba(0,0,0,.6)}
+  .cell .tag.new{background:var(--y);color:#000}
+  .cell .sel{position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);display:none}
+  .selecting .cell .sel{display:block}
+  .cell.picked .sel{background:var(--y);border-color:var(--y)}
+  .cell.picked img{opacity:.7}
+  .empty-a{color:var(--sub);text-align:center;padding:60px 20px;font-size:14px;grid-column:1/-1;line-height:1.7}
+  .selbar{display:none;gap:8px;padding:10px 12px}
+  .selecting .selbar{display:flex}
+  .selecting .abtns{display:none}
+
+  /* 한 장 보기 */
+  .viewer{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 6px) 0 env(safe-area-inset-bottom)}
+  .viewer.show{display:flex}
+  .vimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  .vimg img{max-width:100%;max-height:100%;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+  .vmeta{text-align:center;font-size:12px;color:var(--sub);padding:6px}
+  .vbtns{display:flex;gap:8px;padding:8px 12px 12px}
   input[type=file]{display:none}
-  @media (max-height:720px){ .bottom{height:92px;padding-bottom:8px} .dialhint{display:none} }
+  @media (max-height:720px){ .bottom{height:92px;padding-bottom:6px} }
 </style>
 </head>
 <body>
 <div class="app">
   <div class="top">
-    <button class="pill" id="resBtn">저장 <b id="resLabel">12MP</b></button>
-    <div class="toptitle" id="info">디노 세븐</div>
-    <div class="seg" id="segDevice">
-      <button data-v="p17">17</button>
-      <button data-v="p18p">18 Pro</button>
-    </div>
+    <div class="seg" id="segDevice"><button data-v="p17">17</button><button data-v="p18p">18 Pro</button></div>
+    <div class="status" id="status">디노 세븐</div>
+    <button class="pill" id="ab">원본</button>
   </div>
 
   <div class="stage" id="stage">
-    <label class="empty" id="empty" for="file">
-      <span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
-      <span>여기를 눌러 사진을 불러오세요<br><small style="color:#666">아이폰 7 감성으로 바꿔 드려요</small></span>
-    </label>
+    <div class="msg" id="msg">
+      <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+      <span id="msgText">카메라를 켜는 중…</span>
+      <button class="go" id="camBtn" style="display:none">카메라 켜기</button>
+    </div>
     <canvas id="view"></canvas>
+    <video id="video" playsinline muted autoplay></video>
+    <div class="flash" id="flash"></div>
     <div class="badge" id="badge"></div>
-    <div class="overlay" id="overlay"><span id="ovText">불러오는 중…</span><div class="bar" id="barWrap"><i id="bar"></i></div></div>
   </div>
 
   <div class="adj">
@@ -132,7 +149,6 @@
     <div class="dial" id="dialK" style="display:none"><div class="track"></div></div>
     <div class="mark"></div>
   </div>
-  <div class="dialhint">좌우로 밀어서 조절 · 같은 버튼 한 번 더 누르면 초기화</div>
 
   <div class="modes" id="modes">
     <button data-p="dark">저조도</button>
@@ -141,365 +157,568 @@
   </div>
 
   <div class="bottom">
-    <label class="thumb" for="file" aria-label="사진 불러오기">
+    <button class="thumb" id="thumbBtn" aria-label="앨범">
       <img id="thumbImg" alt="">
       <svg id="thumbIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg>
-    </label>
-    <button class="shutter" id="save" disabled aria-label="고화질로 저장"><span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>저장</span></button>
-    <button class="ab" id="ab" disabled aria-label="누르는 동안 원본 보기">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg>원본</button>
+      <span class="cnt" id="cnt">0</span>
+    </button>
+    <button class="shutter" id="shutter" disabled aria-label="촬영"><span></span></button>
+    <button class="flip" id="flip" aria-label="전면·후면 전환">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 12.5a2.8 2.8 0 0 1 4.8-1.6M14.5 13.5a2.8 2.8 0 0 1-4.8 1.6"/><path d="M14.6 9.6v1.6h-1.6M9.4 16.4v-1.6h1.6"/></svg>
+    </button>
   </div>
-  <input id="file" type="file" accept="image/*">
 </div>
 
-<div class="sheet-bg" id="sheetBg"></div>
-<div class="sheet" id="sheet">
-  <div class="grab"></div>
-  <h3>변환 완료</h3>
-  <div class="meta" id="resInfo"></div>
-  <img class="pic" id="outImg" alt="변환된 사진">
-  <div class="hint">아래 버튼 → <b>"이미지 저장"</b>을 누르면 사진 앱에 들어가요.<br>안 되면 위 사진을 꾹 눌러 저장하세요.</div>
-  <button class="sbtn go" id="share">사진 앱에 저장하기</button>
-  <button class="sbtn ghost" id="close">닫기</button>
+<!-- 앨범 -->
+<div class="album" id="album">
+  <div class="ahead"><button id="aClose">닫기</button><h2 id="aTitle">앨범</h2><button id="aSel">선택</button></div>
+  <div class="ainfo" id="aInfo"></div>
+  <div class="abtns">
+    <button class="abtn main" id="aSaveNew">새 사진 모두 사진 앱에 저장</button>
+    <label class="abtn" for="file" style="display:flex;align-items:center;justify-content:center;flex:0 0 120px">사진 불러오기</label>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="selbar">
+    <button class="abtn main" id="sSave">저장</button>
+    <button class="abtn" id="sDel" style="color:#ff6b6b">삭제</button>
+    <button class="abtn" id="sAll" style="flex:0 0 90px">전체</button>
+  </div>
+</div>
+<input id="file" type="file" accept="image/*" multiple>
+
+<!-- 한 장 보기 -->
+<div class="viewer" id="viewer">
+  <div class="ahead"><button id="vClose">닫기</button><h2 id="vTitle"></h2><button id="vDel" style="color:#ff6b6b">삭제</button></div>
+  <div class="vimg"><img id="vImg" alt=""></div>
+  <div class="vmeta" id="vMeta"></div>
+  <div class="vbtns">
+    <button class="abtn" id="vPrev" style="flex:0 0 60px">‹</button>
+    <button class="abtn main" id="vSave">사진 앱에 저장</button>
+    <button class="abtn" id="vNext" style="flex:0 0 60px">›</button>
+  </div>
 </div>
 
 <script src="fx.js"></script>
 <script>
 (() => {
-  const FX = window.SevenFX;
-  const $ = id => document.getElementById(id);
-  const view = $('view'), vctx = view.getContext('2d');
-  const PREVIEW_LONG = 1800, STRIPE = 256, QUALITY = 95, SP = 14; // SP = 다이얼 눈금 간격(px)
+'use strict';
+const FX = window.SevenFX;
+const $ = id => document.getElementById(id);
+const view = $('view'), vctx = view.getContext('2d'), video = $('video');
+const STRIPE = 256, QUALITY = 95, SP = 14, MAX_LONG_CAP = 4032;
 
-  const st = { file: null, img: null, exif: null, profile: 'p17', res: 'r12', preset: 'auto', k: 1, ev: 0,
-               dark: 0, lum: 0, small: null, glowSmall: null, proc: null, origPrev: null, mixData: null,
-               showOrig: false, blob: null, busy: false };
-  try { st.profile = localStorage.getItem('sc_profile') || 'p17'; st.res = localStorage.getItem('sc_res') || 'r12'; } catch (e) {}
+const st = { profile: 'p17', preset: 'auto', ev: 0, k: 1, facing: 'environment', dark: 0, showOrig: false,
+             stream: null, running: false, P: null, L: null, Pkey: '' };
+try { st.profile = localStorage.getItem('ds_profile') || 'p17'; st.facing = localStorage.getItem('ds_facing') || 'environment'; } catch (e) {}
+const saveLS = (k, v) => { try { localStorage.setItem('ds_' + k, v); } catch (e) {} };
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 
-  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
-  const save = (k, v) => { try { localStorage.setItem('sc_' + k, v); } catch (e) {} };
-
-  /* ---------- 상단: 기종 · 저장 크기 ---------- */
-  const seg = $('segDevice');
-  seg.querySelectorAll('button').forEach(b => {
-    b.classList.toggle('on', b.dataset.v === st.profile);
-    b.addEventListener('click', () => {
-      seg.querySelectorAll('button').forEach(x => x.classList.remove('on'));
-      b.classList.add('on'); st.profile = b.dataset.v; save('profile', st.profile);
-      hideResult(); if (st.img) layers();
-      flash(b.dataset.v === 'p17' ? '아이폰 17 사진 기준' : '아이폰 18 Pro 사진 기준');
-    });
-  });
-  function renderRes() { $('resLabel').textContent = st.res === 'r12' ? '12MP' : '원본'; updateInfo(); }
-  $('resBtn').addEventListener('click', () => {
-    st.res = st.res === 'r12' ? 'orig' : 'r12'; save('res', st.res); hideResult(); renderRes();
-    flash(st.res === 'r12' ? '아이폰 7과 같은 12MP로 저장' : '원본 해상도 그대로 저장');
-  });
-
-  /* ---------- 모드 ---------- */
-  document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('#modes button').forEach(x => x.classList.remove('on'));
-    b.classList.add('on'); st.preset = b.dataset.p; hideResult();
-    if (st.img) layers();
-  }));
-
-  /* ---------- 다이얼 (아이폰 노출 다이얼처럼) ---------- */
-  function makeDial(el, min, max, step, value, onChange) {
-    const n = Math.round((max - min) / step), track = el.firstElementChild;
-    let cur = value, lock = false;
-    const layout = () => {
-      const half = el.clientWidth / 2;
-      track.style.width = (n * SP + 2 + half * 2) + 'px';
-      track.style.padding = `0 ${half}px`;
-      track.style.backgroundOrigin = 'content-box';
-    };
-    const set = v => { cur = v; lock = true; el.scrollLeft = Math.round((v - min) / step) * SP; requestAnimationFrame(() => { lock = false; }); };
-    el.addEventListener('scroll', () => {
-      if (lock) return;
-      const i = Math.max(0, Math.min(n, Math.round(el.scrollLeft / SP)));
-      const v = +(min + i * step).toFixed(3);
-      if (v !== cur) { cur = v; onChange(v); }
-    }, { passive: true });
-    let t; el.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { if (!lock) set(cur); }, 140); }, { passive: true });
-    layout(); set(value);
-    return { set, layout, get: () => cur };
-  }
-  const fmtEv = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
-  let evTimer = null;
-  const dEv = makeDial($('dialEv'), -1, 1, 0.1, 0, v => {
-    st.ev = v; $('evVal').textContent = fmtEv(v); hideResult();
-    if (st.img && !evTimer) evTimer = requestAnimationFrame(() => { evTimer = null; tone(); });
-  });
-  const dK = makeDial($('dialK'), 0, 100, 5, 100, v => {
-    st.k = v / 100; $('kVal').textContent = v; hideResult(); draw();
-  });
-  const dials = { ev: [$('dialEv'), dEv, 0], k: [$('dialK'), dK, 100] };
-  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
-    const key = c.dataset.dial;
-    if (c.classList.contains('on')) { dials[key][1].set(dials[key][2]); // 한 번 더 = 초기화
-      if (key === 'ev') { st.ev = 0; $('evVal').textContent = fmtEv(0); if (st.img) tone(); }
-      else { st.k = 1; $('kVal').textContent = 100; draw(); }
-      flash(key === 'ev' ? '밝기 초기화' : '강도 초기화'); return; }
-    document.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
-    Object.keys(dials).forEach(k2 => { dials[k2][0].style.display = k2 === key ? 'block' : 'none'; });
-    dials[key][1].layout(); dials[key][1].set(key === 'ev' ? st.ev : Math.round(st.k * 100));
-  }));
-  window.addEventListener('resize', () => { [dEv, dK].forEach(d => d.layout()); dEv.set(st.ev); dK.set(Math.round(st.k * 100)); });
-
-  /* ---------- 원본 비교 (꾹) ---------- */
-  const on = e => { if (!st.proc || st.busy) return; e.preventDefault(); st.showOrig = true; $('ab').classList.add('hold'); draw(); };
-  const off = () => { if (st.showOrig) { st.showOrig = false; $('ab').classList.remove('hold'); draw(); } };
-  [view, $('ab')].forEach(el => {
-    el.addEventListener('touchstart', on, { passive: false });
-    el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
-    el.addEventListener('mousedown', on);
-  });
-  window.addEventListener('mouseup', off);
-
-  /* ---------- 공통 UI ---------- */
-  let flashT;
-  function flash(text) {
-    const b = $('badge'); b.textContent = text; b.classList.add('y'); b.style.display = 'block';
-    clearTimeout(flashT); flashT = setTimeout(() => { b.classList.remove('y'); draw(true); }, 1300);
-  }
-  function overlay(show, text, pct) {
-    $('overlay').style.display = show ? 'flex' : 'none';
-    if (text) $('ovText').textContent = text;
-    $('barWrap').style.display = pct == null ? 'none' : 'block';
-    if (pct != null) $('bar').style.width = pct + '%';
-  }
-  function hideResult() {
-    if (!st.blob) return;
-    $('sheet').classList.remove('show'); $('sheetBg').style.display = 'none';
-    if ($('outImg').src) { URL.revokeObjectURL($('outImg').src); $('outImg').removeAttribute('src'); }
-    st.blob = null;
-  }
-  $('close').addEventListener('click', hideResult);
-  $('sheetBg').addEventListener('click', hideResult);
-
-  /* ---------- EXIF (촬영 날짜·위치) ---------- */
-  async function readExif(file) {
-    try {
-      const u8 = new Uint8Array(await file.arrayBuffer());
-      let tiffStart = -1, tiffLen = 0;
-      if (u8[0] === 0xFF && u8[1] === 0xD8) {
-        let p = 2;
-        while (p + 4 < u8.length && u8[p] === 0xFF) {
-          const mkr = u8[p + 1], len = (u8[p + 2] << 8) | u8[p + 3];
-          if (mkr === 0xDA || mkr === 0xD9) break;
-          if (mkr === 0xE1 && u8[p + 4] === 0x45 && u8[p + 5] === 0x78 && u8[p + 6] === 0x69 && u8[p + 7] === 0x66) {
-            tiffStart = p + 10; tiffLen = len - 8; break;
-          }
-          p += 2 + len;
-        }
-      } else {
-        for (let i = 0; i < u8.length - 10; i++) {
-          if (u8[i] === 0x45 && u8[i + 1] === 0x78 && u8[i + 2] === 0x69 && u8[i + 3] === 0x66 && u8[i + 4] === 0 && u8[i + 5] === 0 &&
-              ((u8[i + 6] === 0x4D && u8[i + 7] === 0x4D) || (u8[i + 6] === 0x49 && u8[i + 7] === 0x49))) {
-            tiffStart = i + 6; tiffLen = Math.min(65000, u8.length - tiffStart); break;
-          }
-        }
-      }
-      if (tiffStart < 0 || tiffLen <= 8 || tiffLen > 65500) return null;
-      const out = new Uint8Array(6 + tiffLen);
-      out.set([0x45, 0x78, 0x69, 0x66, 0, 0]);
-      out.set(u8.subarray(tiffStart, tiffStart + tiffLen), 6);
-      const t = 6, le = out[t] === 0x49;
-      const r16 = o => le ? out[o] | (out[o + 1] << 8) : (out[o] << 8) | out[o + 1];
-      const r32 = o => le ? (out[o] | (out[o + 1] << 8) | (out[o + 2] << 16) | (out[o + 3] << 24)) >>> 0
-                          : ((out[o] << 24) | (out[o + 1] << 16) | (out[o + 2] << 8) | out[o + 3]) >>> 0;
-      const ifd = t + r32(t + 4), n = r16(ifd);
-      for (let i = 0; i < n; i++) {
-        const e = ifd + 2 + i * 12;
-        if (e + 12 > out.length) break;
-        if (r16(e) === 0x0112) { if (le) { out[e + 8] = 1; out[e + 9] = 0; } else { out[e + 8] = 0; out[e + 9] = 1; } }
-      }
-      const nx = ifd + 2 + n * 12;               // 필터 전 썸네일(IFD1) 연결 끊기
-      if (nx + 4 <= out.length) out.fill(0, nx, nx + 4);
-      return out;
-    } catch (e) { return null; }
-  }
-
-  /* ---------- 불러오기 ---------- */
-  $('file').addEventListener('change', e => {
-    const f = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!f) return;
-    hideResult();
-    overlay(true, '불러오는 중…');
-    const url = URL.createObjectURL(f);
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = async () => {
-      if (st.img && st.img.src) URL.revokeObjectURL(st.img.src);
-      st.img = img; st.file = f;
-      st.exif = await readExif(f);
-      const t = mk(32, 32), c = t.getContext('2d');
-      c.drawImage(img, 0, 0, 32, 32);
-      const d = c.getImageData(0, 0, 32, 32).data; let s = 0;
-      for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      st.lum = s / 1024 / 255;
-      $('empty').style.display = 'none'; view.style.display = 'block';
-      $('thumbImg').src = url; $('thumbImg').style.display = 'block'; $('thumbIco').style.display = 'none';
-      $('save').disabled = false; $('ab').disabled = false;
-      overlay(false);
-      layers(); updateInfo();
-      flash('사진을 꾹 누르면 원본');
-    };
-    img.onerror = () => { overlay(false); alert('이 사진은 열 수 없어요. 다른 사진으로 해 보세요.'); };
-    img.src = url;
-  });
-
-  function outSize() {
-    const W = st.img.naturalWidth, H = st.img.naturalHeight;
-    if (st.res === 'orig') return [W, H];
-    const s = Math.min(1, 4032 / Math.max(W, H));
-    return [Math.round(W * s), Math.round(H * s)];
-  }
-  function updateInfo() {
-    if (!st.img) { $('info').textContent = '디노 세븐'; return; }
-    const [w, h] = outSize();
-    $('info').textContent = `${(w * h / 1e6).toFixed(0)}MP · ${w}×${h}${st.exif ? ' · 📍' : ''}`;
-  }
-
-  /* ---------- 레이어: 몽글(기종·모드) → 톤(밝기) ---------- */
-  function layers() {
-    const img = st.img, W = img.naturalWidth, H = img.naturalHeight;
-    st.dark = FX.darkness(st.lum, st.preset);
-    const L = FX.layerInfo(st.profile, st.preset, st.dark);
-    const b = Math.min(1, 4032 / Math.max(W, H));           // 디테일 기준 = 아이폰 7의 12MP
-    const bw = W * b, bh = H * b;
-    if (st.small) st.small.width = 0;
-    st.small = mk(Math.round(bw * L.soft), Math.round(bh * L.soft));
-    const sc = st.small.getContext('2d'); sc.imageSmoothingQuality = 'high';
-    sc.drawImage(img, 0, 0, st.small.width, st.small.height);
-    // 번짐 원본(작게)
-    const gw = Math.round(bw * 0.06), gh = Math.round(bh * 0.06);
-    const gsrc = mk(gw, gh), gctx = gsrc.getContext('2d'); gctx.imageSmoothingQuality = 'high';
-    gctx.drawImage(img, 0, 0, gw, gh);
-    st.glowBase = gctx.getImageData(0, 0, gw, gh);
-    st.glowSmall = mk(gw, gh);
-    // 미리보기 바탕
-    const s = Math.min(1, PREVIEW_LONG / Math.max(W, H));
-    const pw = Math.round(W * s), ph = Math.round(H * s);
-    st.origPrev = mk(pw, ph);
-    const oc = st.origPrev.getContext('2d'); oc.imageSmoothingQuality = 'high'; oc.drawImage(img, 0, 0, pw, ph);
-    const m = mk(pw, ph), mc = m.getContext('2d'); mc.imageSmoothingQuality = 'high';
-    mc.drawImage(st.origPrev, 0, 0);
-    mc.globalAlpha = L.mix; mc.drawImage(st.small, 0, 0, pw, ph);
-    st.mixData = mc.getImageData(0, 0, pw, ph);
-    st.proc = mk(pw, ph);
-    st.glowPrev = mk(pw, ph);
-    tone();
-  }
-
-  function tone() {
-    const L = FX.layerInfo(st.profile, st.preset, st.dark);
-    const P = FX.makeParams(st.profile, st.preset, st.dark, st.ev);
-    const gd = new ImageData(new Uint8ClampedArray(st.glowBase.data), st.glowBase.width, st.glowBase.height);
-    FX.applyFx(gd.data, null, P, 1, null, 1);
-    FX.glowMask(gd.data, L.thr);
-    st.glowSmall.getContext('2d').putImageData(gd, 0, 0);
-    const pw = st.proc.width, ph = st.proc.height;
-    const gp = st.glowPrev.getContext('2d'); gp.imageSmoothingQuality = 'high';
-    gp.clearRect(0, 0, pw, ph); gp.drawImage(st.glowSmall, 0, 0, pw, ph);
-    const data = new ImageData(new Uint8ClampedArray(st.mixData.data), pw, ph);
-    FX.applyFx(data.data, gp.getImageData(0, 0, pw, ph).data, P, 987654321, null, 1);
-    st.proc.getContext('2d').putImageData(data, 0, 0);
-    draw();
-  }
-
-  function draw(force) {
-    if (!st.proc) return;
-    const w = st.proc.width, h = st.proc.height;
-    if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
-    vctx.globalAlpha = 1; vctx.drawImage(st.origPrev, 0, 0);
-    if (!st.showOrig) { vctx.globalAlpha = st.k; vctx.drawImage(st.proc, 0, 0); vctx.globalAlpha = 1; }
-    const badge = $('badge');
-    if (badge.classList.contains('y') && !force) return;   // 안내 문구 표시 중
-    badge.classList.remove('y');
-    if (st.showOrig) { badge.textContent = '원본'; badge.style.display = 'block'; }
-    else if (st.preset === 'auto' && st.dark > 0.15) { badge.textContent = '저조도 감지 · 몽글 ' + Math.round(st.dark * 100) + '%'; badge.style.display = 'block'; }
-    else badge.style.display = 'none';
-  }
-
-  /* ---------- 고화질 저장 (worker, 줄 단위) ---------- */
-  let worker = null;
-  const getWorker = () => worker || (worker = new Worker('worker.js'));
-  function waitFor(w, types) {
+/* ================= 저장소 (IndexedDB): 찍은 순간 원본부터 저장, 앱 꺼도 유지 ================= */
+const DB = {
+  db: null,
+  open() {
     return new Promise((res, rej) => {
-      const h = e => {
-        const m = e.data;
-        if (m.type === 'error') { w.removeEventListener('message', h); rej(new Error(m.message)); }
-        else if (types.includes(m.type)) { w.removeEventListener('message', h); res(m); }
-      };
-      w.addEventListener('message', h);
+      const r = indexedDB.open('dinoseven', 1);
+      r.onupgradeneeded = () => { const s = r.result.createObjectStore('photos', { keyPath: 'id' }); s.createIndex('ts', 'ts'); };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
     });
-  }
+  },
+  tx(mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction('photos', mode), s = t.objectStore('photos');
+      let out; const r = fn(s); if (r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  put(rec) { return this.tx('readwrite', s => s.put(rec)); },
+  get(id) { return this.tx('readonly', s => s.get(id)); },
+  del(id) { return this.tx('readwrite', s => s.delete(id)); },
+  all() { return this.tx('readonly', s => s.getAll()); }
+};
+let photos = [];
+async function refreshList() {
+  photos = (await DB.all()).sort((a, b) => b.ts - a.ts);
+  renderThumbAndCount();
+  if ($('album').classList.contains('show')) renderAlbum();
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-  $('save').addEventListener('click', async () => {
-    if (!st.img || st.busy) return;
-    hideResult(); st.busy = true;
-    const btn = $('save'); btn.disabled = true;
-    overlay(true, '저장 준비 중…', 0);
-    try {
-      const [W, H] = outSize();
-      const L = FX.layerInfo(st.profile, st.preset, st.dark);
-      const w = getWorker();
-      const exif = st.exif ? st.exif.slice().buffer : null;
-      w.postMessage({ type: 'start', W, H, quality: QUALITY, profile: st.profile, preset: st.preset, dark: st.dark, ev: st.ev, k: st.k, exif }, exif ? [exif] : []);
-      await waitFor(w, ['ready']);
-      const sc = mk(W, STRIPE), sctx = sc.getContext('2d', { willReadFrequently: true });
-      const gcv = mk(W, STRIPE), gctx = gcv.getContext('2d', { willReadFrequently: true });
-      sctx.imageSmoothingQuality = 'high'; gctx.imageSmoothingQuality = 'high';
-      for (let y0 = 0; y0 < H; y0 += STRIPE) {
-        const h = Math.min(STRIPE, H - y0);
-        if (sc.height !== h) { sc.height = h; gcv.height = h; sctx.imageSmoothingQuality = 'high'; gctx.imageSmoothingQuality = 'high'; }
-        sctx.globalAlpha = 1; sctx.drawImage(st.img, 0, -y0, W, H);
-        const orig = st.k < 1 ? sctx.getImageData(0, 0, W, h).data.buffer : null;
-        sctx.globalAlpha = L.mix; sctx.drawImage(st.small, 0, -y0, W, H); sctx.globalAlpha = 1;
-        const data = sctx.getImageData(0, 0, W, h).data.buffer;
-        gctx.clearRect(0, 0, W, h); gctx.drawImage(st.glowSmall, 0, -y0, W, H);
-        const glow = gctx.getImageData(0, 0, W, h).data.buffer;
-        const tr = [data, glow]; if (orig) tr.push(orig);
-        w.postMessage({ type: 'stripe', h, data, glow, orig, last: y0 + h >= H }, tr);
-        const m = await waitFor(w, ['progress']);
-        const pct = Math.round(m.done / m.total * 100);
-        overlay(true, `저장 중 ${pct}%`, pct);
+/* ================= EXIF: 촬영 시각 기록 → 사진 앱에서 찍은 날짜로 정리 ================= */
+function makeExif(ts) {
+  const d = new Date(ts), p = n => String(n).padStart(2, '0');
+  const dt = `${d.getFullYear()}:${p(d.getMonth() + 1)}:${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}\0`;
+  const off = -d.getTimezoneOffset(), oz = (off >= 0 ? '+' : '-') + p(Math.floor(Math.abs(off) / 60)) + ':' + p(Math.abs(off) % 60) + '\0';
+  const soft = 'Dino Seven\0';
+  const ifd0 = [[0x0112, 3, 1, 1], [0x0131, 2, soft.length, soft], [0x8769, 4, 1, 'EXIF']];
+  const exif = [[0x9003, 2, 20, dt], [0x9004, 2, 20, dt], [0x9011, 2, oz.length, oz]];
+  const size0 = 2 + ifd0.length * 12 + 4, sizeE = 2 + exif.length * 12 + 4;
+  const ifd0Off = 8, exifOff = ifd0Off + size0; let cur = exifOff + sizeE;
+  const strs = [], place = s => { const o = cur; strs.push([o, s]); cur += s.length + (s.length & 1); return o; };
+  const buf = new Uint8Array(4096), dv = new DataView(buf.buffer);
+  buf.set([0x4D, 0x4D, 0, 42]); dv.setUint32(4, 8);
+  const writeIFD = (at, ents) => {
+    dv.setUint16(at, ents.length); let e = at + 2;
+    for (const [tag, type, cnt, val] of ents) {
+      dv.setUint16(e, tag); dv.setUint16(e + 2, type); dv.setUint32(e + 4, cnt);
+      if (val === 'EXIF') dv.setUint32(e + 8, exifOff);
+      else if (type === 3) dv.setUint16(e + 8, val);
+      else if (type === 2) { if (cnt <= 4) { for (let i = 0; i < cnt; i++) buf[e + 8 + i] = val.charCodeAt(i); } else dv.setUint32(e + 8, place(val)); }
+      e += 12;
+    }
+    dv.setUint32(e, 0);
+  };
+  writeIFD(ifd0Off, ifd0); writeIFD(exifOff, exif);
+  for (const [o, s] of strs) for (let i = 0; i < s.length; i++) buf[o + i] = s.charCodeAt(i);
+  const tiff = buf.slice(0, cur), out = new Uint8Array(6 + tiff.length);
+  out.set([0x45, 0x78, 0x69, 0x66, 0, 0]); out.set(tiff, 6);
+  return out;
+}
+async function readExif(file) {
+  try {
+    const u8 = new Uint8Array(await file.arrayBuffer());
+    let ts = -1, tl = 0;
+    if (u8[0] === 0xFF && u8[1] === 0xD8) {
+      let p = 2;
+      while (p + 4 < u8.length && u8[p] === 0xFF) {
+        const m = u8[p + 1], len = (u8[p + 2] << 8) | u8[p + 3];
+        if (m === 0xDA || m === 0xD9) break;
+        if (m === 0xE1 && u8[p + 4] === 0x45 && u8[p + 5] === 0x78 && u8[p + 6] === 0x69 && u8[p + 7] === 0x66) { ts = p + 10; tl = len - 8; break; }
+        p += 2 + len;
       }
-      const done = await waitFor(w, ['done']);
-      sc.width = 0; gcv.width = 0;
-      st.blob = done.blob;
-      $('outImg').src = URL.createObjectURL(st.blob);
-      $('resInfo').textContent = `${W}×${H} · ${(st.blob.size / 1048576).toFixed(1)}MB · JPEG ${QUALITY}%${st.exif ? ' · 촬영 날짜·위치 포함' : ''}`;
-      $('sheetBg').style.display = 'block';
-      requestAnimationFrame(() => $('sheet').classList.add('show'));
-    } catch (err) {
-      alert('저장 중 문제가 생겼어요: ' + err.message + '\n위쪽 "저장"을 12MP로 바꿔서 다시 해 보세요.');
-      if (worker) { worker.terminate(); worker = null; }
-    } finally {
-      st.busy = false; btn.disabled = false; overlay(false);
+    } else {
+      for (let i = 0; i < u8.length - 10; i++) {
+        if (u8[i] === 0x45 && u8[i + 1] === 0x78 && u8[i + 2] === 0x69 && u8[i + 3] === 0x66 && u8[i + 4] === 0 && u8[i + 5] === 0 &&
+            ((u8[i + 6] === 0x4D && u8[i + 7] === 0x4D) || (u8[i + 6] === 0x49 && u8[i + 7] === 0x49))) { ts = i + 6; tl = Math.min(65000, u8.length - ts); break; }
+      }
     }
+    if (ts < 0 || tl <= 8 || tl > 65500) return null;
+    const out = new Uint8Array(6 + tl); out.set([0x45, 0x78, 0x69, 0x66, 0, 0]); out.set(u8.subarray(ts, ts + tl), 6);
+    const t = 6, le = out[t] === 0x49;
+    const r16 = o => le ? out[o] | (out[o + 1] << 8) : (out[o] << 8) | out[o + 1];
+    const r32 = o => le ? (out[o] | (out[o + 1] << 8) | (out[o + 2] << 16) | (out[o + 3] << 24)) >>> 0 : ((out[o] << 24) | (out[o + 1] << 16) | (out[o + 2] << 8) | out[o + 3]) >>> 0;
+    const ifd = t + r32(t + 4), n = r16(ifd);
+    for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (e + 12 > out.length) break;
+      if (r16(e) === 0x0112) { if (le) { out[e + 8] = 1; out[e + 9] = 0; } else { out[e + 8] = 0; out[e + 9] = 1; } } }
+    const nx = ifd + 2 + n * 12; if (nx + 4 <= out.length) out.fill(0, nx, nx + 4);
+    return out;
+  } catch (e) { return null; }
+}
+
+/* ================= 필터 적용 JPEG (worker, 줄 단위) — 촬영·불러오기 공통 ================= */
+let worker = null;
+const getWorker = () => worker || (worker = new Worker('worker.js'));
+function waitFor(w, types) {
+  return new Promise((res, rej) => {
+    const h = e => { const m = e.data;
+      if (m.type === 'error') { w.removeEventListener('message', h); rej(new Error(m.message)); }
+      else if (types.includes(m.type)) { w.removeEventListener('message', h); res(m); } };
+    w.addEventListener('message', h);
   });
-
-  // 공유 창은 사용자가 직접 누른 순간에만 열려서 버튼을 따로 둠
-  $('share').addEventListener('click', async () => {
-    if (!st.blob) return;
-    const base = (st.file && st.file.name ? st.file.name.replace(/\.[^.]+$/, '') : 'IMG') + '_seven.jpg';
-    const file = new File([st.blob], base, { type: 'image/jpeg', lastModified: Date.now() });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    const a = document.createElement('a'); a.href = $('outImg').src; a.download = base; document.body.appendChild(a); a.click(); a.remove();
-  });
-
-  renderRes();
-
-  /* ---------- 오프라인 ---------- */
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+async function renderFiltered(src, W, H, s, exif) {
+  const L = FX.layerInfo(s.profile, s.preset, s.dark), P = FX.makeParams(s.profile, s.preset, s.dark, s.ev);
+  const b = Math.min(1, 4032 / Math.max(W, H)), bw = W * b, bh = H * b;
+  const small = mk(bw * L.soft, bh * L.soft), sc = small.getContext('2d'); sc.imageSmoothingQuality = 'high';
+  sc.drawImage(src, 0, 0, small.width, small.height);
+  const glow = mk(bw * 0.06, bh * 0.06), gc = glow.getContext('2d'); gc.imageSmoothingQuality = 'high';
+  gc.drawImage(src, 0, 0, glow.width, glow.height);
+  const gd = gc.getImageData(0, 0, glow.width, glow.height);
+  FX.applyFx(gd.data, null, P, 1, null, 1); FX.glowMask(gd.data, L.thr); gc.putImageData(gd, 0, 0);
+  const w = getWorker();
+  const ex = exif ? exif.slice().buffer : null;
+  w.postMessage({ type: 'start', W, H, quality: QUALITY, profile: s.profile, preset: s.preset, dark: s.dark, ev: s.ev, k: s.k, exif: ex }, ex ? [ex] : []);
+  await waitFor(w, ['ready']);
+  const scv = mk(W, STRIPE), sctx2 = scv.getContext('2d', { willReadFrequently: true });
+  const gcv = mk(W, STRIPE), gctx = gcv.getContext('2d', { willReadFrequently: true });
+  for (let y0 = 0; y0 < H; y0 += STRIPE) {
+    const h = Math.min(STRIPE, H - y0);
+    if (scv.height !== h) { scv.height = h; gcv.height = h; }
+    sctx2.imageSmoothingQuality = 'high'; gctx.imageSmoothingQuality = 'high';
+    sctx2.globalAlpha = 1; sctx2.drawImage(src, 0, -y0, W, H);
+    const orig = s.k < 1 ? sctx2.getImageData(0, 0, W, h).data.buffer : null;
+    sctx2.globalAlpha = L.mix; sctx2.drawImage(small, 0, -y0, W, H); sctx2.globalAlpha = 1;
+    const data = sctx2.getImageData(0, 0, W, h).data.buffer;
+    gctx.clearRect(0, 0, W, h); gctx.drawImage(glow, 0, -y0, W, H);
+    const gl = gctx.getImageData(0, 0, W, h).data.buffer;
+    const tr = [data, gl]; if (orig) tr.push(orig);
+    w.postMessage({ type: 'stripe', h, data, glow: gl, orig, last: y0 + h >= H }, tr);
+    await waitFor(w, ['progress']);
   }
+  const done = await waitFor(w, ['done']);
+  scv.width = gcv.width = small.width = glow.width = 0;
+  return done.blob;
+}
+async function makeThumb(blob) {
+  const bmp = await createImageBitmap(blob);
+  const s = 360 / Math.max(bmp.width, bmp.height), c = mk(bmp.width * s, bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+}
+function lumOf(src) {
+  const c = mk(32, 32), x = c.getContext('2d'); x.drawImage(src, 0, 0, 32, 32);
+  const d = x.getImageData(0, 0, 32, 32).data; let s = 0;
+  for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  return s / 1024 / 255;
+}
+
+/* ================= 처리 큐: 원본(pending) → 필터 적용(done). 앱을 다시 켜면 이어서 ================= */
+let processing = false;
+async function processQueue() {
+  if (processing) return; processing = true;
+  try {
+    for (;;) {
+      const pend = (await DB.all()).filter(p => p.status === 'pending').sort((a, b) => a.ts - b.ts);
+      if (!pend.length) break;
+      renderStatus(pend.length + pendingShots);
+      const rec = pend[0];
+      try {
+        const bmp = await createImageBitmap(rec.raw);
+        const W = bmp.width, H = bmp.height;
+        const s = Object.assign({}, rec.settings);
+        if (s.dark == null) s.dark = FX.darkness(lumOf(bmp), s.preset);
+        const blob = await renderFiltered(bmp, W, H, s, rec.exif || makeExif(rec.ts));
+        bmp.close && bmp.close();
+        const thumb = await makeThumb(blob);
+        const cur = await DB.get(rec.id);
+        if (!cur) continue;                       // 처리 중에 삭제됨
+        cur.status = 'done'; cur.blob = blob; cur.thumb = thumb; cur.w = W; cur.h = H;
+        delete cur.raw; delete cur.exif;
+        await DB.put(cur);
+      } catch (err) {
+        // 실패해도 원본은 그대로 보관 (앨범에서 눌러 다시 처리)
+        rec.status = 'failed'; rec.error = String(err && err.message || err);
+        await DB.put(rec);
+        if (worker) { worker.terminate(); worker = null; }
+      }
+      await refreshList();
+    }
+  } finally { processing = false; renderStatus(); }
+}
+
+/* ================= 카메라 (실시간 미리보기) ================= */
+let pw = 720, ph = 960;
+let base, bctx, small, sctx, tiny, tctx, gup, gctx2, origC, octx, procC, pctx;
+function setupPreview(w, h) {
+  pw = Math.round(w); ph = Math.round(h);
+  base = mk(pw, ph); bctx = base.getContext('2d', { willReadFrequently: true });
+  gup = mk(pw, ph); gctx2 = gup.getContext('2d', { willReadFrequently: true });
+  origC = mk(pw, ph); octx = origC.getContext('2d');
+  procC = mk(pw, ph); pctx = procC.getContext('2d');
+  view.width = pw; view.height = ph;
+  st.Pkey = '';
+}
+function cropOf() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const ar = vh >= vw ? 3 / 4 : 4 / 3;      // 4:3 고정
+  let sw = vw, sh = vh;
+  if (vw / vh > ar) sw = vh * ar; else sh = vw / ar;
+  return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh };
+}
+function drawFrame(ctx, srcEl, c, W, H, mirror) {
+  ctx.save();
+  if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(srcEl, c.sx, c.sy, c.sw, c.sh, 0, 0, W, H);
+  ctx.restore();
+}
+async function startCam() {
+  stopCam();
+  $('msg').style.display = 'flex'; view.style.display = 'none';
+  $('msgText').textContent = '카메라를 켜는 중…'; $('camBtn').style.display = 'none';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('msgText').innerHTML = '이 브라우저에서는 카메라를 쓸 수 없어요.<br>사파리로 열어 주세요.'; return;
+  }
+  try {
+    st.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: st.facing, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+    video.srcObject = st.stream;
+    await video.play();
+    if (!video.videoWidth) await new Promise(r => { video.onloadedmetadata = () => r(); });
+    const c = cropOf(), s = 960 / Math.max(c.sw, c.sh);
+    setupPreview(c.sw * s, c.sh * s);
+    $('msg').style.display = 'none'; view.style.display = 'block';
+    $('shutter').disabled = false;
+    st.running = true; frameTimes = [];
+    requestAnimationFrame(loop);
+  } catch (err) {
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+    $('msgText').innerHTML = denied
+      ? '카메라 권한이 꺼져 있어요.<br><small>설정 → 사파리 → 카메라 → 허용 후 아래 버튼을 눌러 주세요</small>'
+      : '카메라를 켜지 못했어요.<br><small>' + (err && err.name || '') + '</small>';
+    $('camBtn').style.display = 'block'; $('shutter').disabled = true;
+  }
+}
+function stopCam() {
+  st.running = false;
+  if (st.stream) { st.stream.getTracks().forEach(t => t.stop()); st.stream = null; }
+}
+$('camBtn').addEventListener('click', startCam);
+$('flip').addEventListener('click', () => { st.facing = st.facing === 'user' ? 'environment' : 'user'; saveLS('facing', st.facing); startCam(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopCam();
+  else if (!$('album').classList.contains('show')) startCam();
+});
+
+let frameTimes = [], lumTick = 0, seed = 12345;
+function getP() {
+  const key = [st.profile, st.preset, st.ev, st.dark.toFixed(2)].join('|');
+  if (key !== st.Pkey) { st.P = FX.makeParams(st.profile, st.preset, st.dark, st.ev); st.L = FX.layerInfo(st.profile, st.preset, st.dark); st.Pkey = key; }
+  return st.P;
+}
+function loop() {
+  if (!st.running) return;
+  if (video.readyState >= 2 && video.videoWidth) {
+    const t0 = performance.now();
+    const c = cropOf(), mirror = st.facing === 'user';
+    drawFrame(bctx, video, c, pw, ph, mirror);
+    if ((lumTick++ % 12) === 0) {   // 어두운 정도 (가끔만, 부드럽게)
+      const d = bctx.getImageData(0, 0, pw, ph).data; let s = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4 * 97) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+      const target = FX.darkness(s / n / 255, st.preset);
+      if (Math.abs(target - st.dark) >= 0.03) st.dark += (target - st.dark) * 0.5;
+    }
+    if (st.showOrig) {
+      vctx.drawImage(base, 0, 0);
+    } else {
+      const P = getP(), L = st.L;
+      if (st.k < 1) octx.drawImage(base, 0, 0);
+      const sw = Math.max(1, Math.round(pw * L.soft)), sh = Math.max(1, Math.round(ph * L.soft));
+      if (!small || small.width !== sw || small.height !== sh) { small = mk(sw, sh); sctx = small.getContext('2d'); }
+      sctx.imageSmoothingQuality = 'high'; sctx.drawImage(base, 0, 0, sw, sh);
+      const tw = Math.max(4, Math.round(pw * 0.06)), th = Math.max(4, Math.round(ph * 0.06));
+      if (!tiny || tiny.width !== tw || tiny.height !== th) { tiny = mk(tw, th); tctx = tiny.getContext('2d', { willReadFrequently: true }); }
+      tctx.drawImage(small, 0, 0, tw, th);
+      const td = tctx.getImageData(0, 0, tw, th);
+      FX.applyFx(td.data, null, P, 1, null, 1); FX.glowMask(td.data, L.thr); tctx.putImageData(td, 0, 0);
+      bctx.globalAlpha = L.mix; bctx.imageSmoothingQuality = 'high'; bctx.drawImage(small, 0, 0, pw, ph); bctx.globalAlpha = 1;
+      gctx2.imageSmoothingQuality = 'high'; gctx2.drawImage(tiny, 0, 0, pw, ph);
+      const img = bctx.getImageData(0, 0, pw, ph);
+      seed = FX.applyFx(img.data, gctx2.getImageData(0, 0, pw, ph).data, P, seed, null, 1);
+      if (st.k < 1) { pctx.putImageData(img, 0, 0); vctx.globalAlpha = 1; vctx.drawImage(origC, 0, 0); vctx.globalAlpha = st.k; vctx.drawImage(procC, 0, 0); vctx.globalAlpha = 1; }
+      else vctx.putImageData(img, 0, 0);
+    }
+    const dt = performance.now() - t0; frameTimes.push(dt);   // 느리면 미리보기 해상도 자동 조절
+    if (frameTimes.length >= 20) {
+      const avg = frameTimes.reduce((a, b) => a + b) / frameTimes.length; frameTimes = [];
+      if (avg > 38 && pw > 360) setupPreview(pw * 0.8, ph * 0.8);
+      else if (avg < 14 && pw < 900) setupPreview(pw * 1.15, ph * 1.15);
+    }
+    updateBadge();
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ================= 셔터: 누르는 즉시 프레임 확보 → 원본 바로 폰에 저장 → 뒤에서 필터 ================= */
+let pendingShots = 0;
+function shoot() {
+  if (!st.running || video.readyState < 2 || !video.videoWidth) return;
+  const c = cropOf(), mirror = st.facing === 'user';
+  const settings = { profile: st.profile, preset: st.preset, ev: st.ev, k: st.k, dark: +st.dark.toFixed(3) };
+  const s = Math.min(1, MAX_LONG_CAP / Math.max(c.sw, c.sh));
+  const W = Math.round(c.sw * s), H = Math.round(c.sh * s);
+  const cv = mk(W, H); drawFrame(cv.getContext('2d'), video, c, W, H, mirror);   // 셀카는 화면 그대로(거울)
+  const ts = Date.now();
+  const f = $('flash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
+  pendingShots++; renderThumbAndCount();
+  // 기다리지 않고 바로 JPEG로 만들어 폰 저장소에 기록 (여러 장이 동시에 진행)
+  cv.toBlob(async raw => {
+    cv.width = 0;
+    const id = 'p' + ts + '_' + Math.random().toString(36).slice(2, 6);
+    try { if (!raw) throw new Error('blob'); await DB.put({ id, ts, status: 'pending', raw, settings, saved: false, src: 'cam' }); }
+    catch (e) { alert('사진을 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }
+    pendingShots--;
+    await refreshList();
+    clearTimeout(procT); procT = setTimeout(processQueue, 400);   // 연속 촬영 중에는 필터 처리를 잠깐 미룸
+  }, 'image/jpeg', 0.92);
+}
+let procT = null;
+// 앱을 나가기 직전: 처리 중이던 것들은 다음에 켜면 이어서 처리됨 (원본은 이미 저장)
+const shBtn = $('shutter');
+shBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (shBtn.disabled) return; shBtn.classList.add('press'); shoot(); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => shBtn.addEventListener(ev, () => shBtn.classList.remove('press')));
+
+/* ---------- 원본 비교 (꾹) ---------- */
+const abOn = e => { e.preventDefault(); st.showOrig = true; $('ab').classList.add('hold'); };
+const abOff = () => { st.showOrig = false; $('ab').classList.remove('hold'); };
+[view, $('ab')].forEach(el => { el.addEventListener('pointerdown', abOn); el.addEventListener('pointerup', abOff); el.addEventListener('pointercancel', abOff); el.addEventListener('pointerleave', abOff); });
+
+/* ================= 상단 · 모드 · 다이얼 ================= */
+const seg = $('segDevice');
+seg.querySelectorAll('button').forEach(b => {
+  b.classList.toggle('on', b.dataset.v === st.profile);
+  b.addEventListener('click', () => { seg.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+    st.profile = b.dataset.v; saveLS('profile', st.profile); flash(b.dataset.v === 'p17' ? '아이폰 17 기준' : '아이폰 18 Pro 기준'); });
+});
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#modes button').forEach(x => x.classList.remove('on')); b.classList.add('on'); st.preset = b.dataset.p;
+}));
+function makeDial(el, min, max, step, value, onChange) {
+  const n = Math.round((max - min) / step), track = el.firstElementChild; let cur = value, lock = false;
+  const layout = () => { const half = el.clientWidth / 2; track.style.width = (n * SP + 2 + half * 2) + 'px'; track.style.padding = `0 ${half}px`; };
+  const set = v => { cur = v; lock = true; el.scrollLeft = Math.round((v - min) / step) * SP; requestAnimationFrame(() => { lock = false; }); };
+  el.addEventListener('scroll', () => { if (lock) return;
+    const i = Math.max(0, Math.min(n, Math.round(el.scrollLeft / SP))), v = +(min + i * step).toFixed(3);
+    if (v !== cur) { cur = v; onChange(v); } }, { passive: true });
+  let t; el.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { if (!lock) set(cur); }, 140); }, { passive: true });
+  layout(); set(value); return { set, layout };
+}
+const fmtEv = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
+const dEv = makeDial($('dialEv'), -1, 1, 0.1, 0, v => { st.ev = v; $('evVal').textContent = fmtEv(v); });
+const dK = makeDial($('dialK'), 0, 100, 5, 100, v => { st.k = v / 100; $('kVal').textContent = v; });
+const dials = { ev: [$('dialEv'), dEv, 0], k: [$('dialK'), dK, 100] };
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+  const key = c.dataset.dial;
+  if (c.classList.contains('on')) {
+    dials[key][1].set(dials[key][2]);
+    if (key === 'ev') { st.ev = 0; $('evVal').textContent = fmtEv(0); } else { st.k = 1; $('kVal').textContent = 100; }
+    flash(key === 'ev' ? '밝기 초기화' : '강도 초기화'); return;
+  }
+  document.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
+  Object.keys(dials).forEach(k2 => { dials[k2][0].style.display = k2 === key ? 'block' : 'none'; });
+  dials[key][1].layout(); dials[key][1].set(key === 'ev' ? st.ev : Math.round(st.k * 100));
+}));
+window.addEventListener('resize', () => { dEv.layout(); dK.layout(); dEv.set(st.ev); dK.set(Math.round(st.k * 100)); });
+
+let flashT;
+function flash(text) { const b = $('badge'); b.textContent = text; b.classList.add('y'); b.style.display = 'block';
+  clearTimeout(flashT); flashT = setTimeout(() => { b.classList.remove('y'); updateBadge(); }, 1300); }
+function updateBadge() {
+  const b = $('badge'); if (b.classList.contains('y')) return;
+  if (st.showOrig) { b.textContent = '원본'; b.style.display = 'block'; }
+  else if (st.preset === 'auto' && st.dark > 0.15) { b.textContent = '저조도 감지 · 몽글 ' + Math.round(st.dark * 100) + '%'; b.style.display = 'block'; }
+  else b.style.display = 'none';
+}
+function renderStatus(n) {
+  const pend = n != null ? n : photos.filter(p => p.status === 'pending').length + pendingShots;
+  $('status').innerHTML = pend ? `필터 적용 중 <b>${pend}</b>장 · 사진은 저장돼 있어요` : '디노 세븐';
+}
+let thumbURL = null;
+function renderThumbAndCount() {
+  const unsaved = photos.filter(p => !p.saved).length + pendingShots;
+  const cnt = $('cnt'); cnt.textContent = unsaved > 99 ? '99+' : unsaved; cnt.style.display = unsaved ? 'flex' : 'none';
+  const top = photos[0];
+  if (top && (top.thumb || top.raw)) {
+    if (thumbURL) URL.revokeObjectURL(thumbURL);
+    thumbURL = URL.createObjectURL(top.thumb || top.raw);
+    $('thumbImg').src = thumbURL; $('thumbImg').style.display = 'block'; $('thumbIco').style.display = 'none';
+  } else { $('thumbImg').style.display = 'none'; $('thumbIco').style.display = 'block'; }
+  renderStatus();
+}
+
+/* ================= 앨범 ================= */
+let selecting = false, picked = new Set(), cellURLs = [];
+$('thumbBtn').addEventListener('click', () => { stopCam(); $('album').classList.add('show'); renderAlbum(); });
+$('aClose').addEventListener('click', () => { $('album').classList.remove('show'); exitSelect(); startCam(); });
+function exitSelect() { selecting = false; picked.clear(); $('album').classList.remove('selecting'); $('aSel').textContent = '선택'; }
+$('aSel').addEventListener('click', () => { if (selecting) exitSelect(); else { selecting = true; $('album').classList.add('selecting'); $('aSel').textContent = '취소'; } renderAlbum(); });
+
+async function renderAlbum() {
+  cellURLs.forEach(u => URL.revokeObjectURL(u)); cellURLs = [];
+  const unsaved = photos.filter(p => p.status === 'done' && !p.saved);
+  const pend = photos.filter(p => p.status !== 'done').length;
+  $('aTitle').textContent = `앨범 ${photos.length}장`;
+  $('aSaveNew').textContent = unsaved.length ? `새 사진 ${unsaved.length}장 사진 앱에 저장` : '새 사진 없음';
+  $('aSaveNew').disabled = !unsaved.length;
+  let est = '';
+  try { const e = await navigator.storage.estimate(); est = ` · 사용 ${(e.usage / 1048576).toFixed(0)}MB`; } catch (e) {}
+  $('aInfo').textContent = (pend ? `필터 적용 중 ${pend}장 (원본은 이미 저장됨)` : '찍은 사진은 직접 지우기 전까지 남아 있어요') + est;
+  const g = $('grid'); g.innerHTML = '';
+  if (!photos.length) { g.innerHTML = '<div class="empty-a">아직 찍은 사진이 없어요.<br>셔터를 누르면 여기에 바로 쌓여요.</div>'; return; }
+  photos.forEach((p, idx) => {
+    const cell = document.createElement('div'); cell.className = 'cell' + (picked.has(p.id) ? ' picked' : '');
+    const img = document.createElement('img'); const u = URL.createObjectURL(p.thumb || p.raw); cellURLs.push(u); img.src = u; cell.appendChild(img);
+    const tag = document.createElement('span');
+    if (p.status === 'pending') { tag.className = 'tag'; tag.textContent = '처리 중'; }
+    else if (p.status === 'failed') { tag.className = 'tag'; tag.textContent = '눌러서 재처리'; }
+    else if (!p.saved) { tag.className = 'tag new'; tag.textContent = 'NEW'; }
+    else { tag.className = 'tag'; tag.textContent = '저장됨'; }
+    cell.appendChild(tag);
+    const sel = document.createElement('span'); sel.className = 'sel'; cell.appendChild(sel);
+    cell.addEventListener('click', () => {
+      if (selecting) { picked.has(p.id) ? picked.delete(p.id) : picked.add(p.id); cell.classList.toggle('picked'); updateSelBar(); }
+      else if (p.status === 'failed') { p.status = 'pending'; DB.put(p).then(() => { refreshList(); processQueue(); }); }
+      else openViewer(idx);
+    });
+    g.appendChild(cell);
+  });
+  updateSelBar();
+}
+function updateSelBar() { $('sSave').textContent = `저장 ${picked.size || ''}`; $('sDel').textContent = `삭제 ${picked.size || ''}`; }
+$('sAll').addEventListener('click', () => { if (picked.size === photos.length) picked.clear(); else photos.forEach(p => picked.add(p.id)); renderAlbum(); });
+
+// 사진 앱으로 보내기 (공유 창 → "이미지 n장 저장")
+function fileOf(p) {
+  const d = new Date(p.ts), z = n => String(n).padStart(2, '0');
+  const name = `DINO7_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${p.id.slice(-4)}.jpg`;
+  return new File([p.blob], name, { type: 'image/jpeg', lastModified: p.ts });
+}
+async function shareRecs(recs) {
+  recs = recs.filter(p => p && p.status === 'done' && p.blob);
+  if (!recs.length) { alert('지금 저장할 수 있는 사진이 없어요. 필터 적용이 끝날 때까지 잠깐 기다려 주세요.'); return; }
+  const files = recs.map(fileOf);
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); }
+    catch (e) { if (e.name === 'AbortError') return; alert('공유 창을 열지 못했어요: ' + e.message); return; }
+  } else {
+    for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+  }
+  for (const p of recs) { p.saved = true; await DB.put(p); }
+  await refreshList();
+}
+$('aSaveNew').addEventListener('click', () => shareRecs(photos.filter(p => p.status === 'done' && !p.saved)));
+$('sSave').addEventListener('click', async () => { await shareRecs(photos.filter(p => picked.has(p.id))); exitSelect(); renderAlbum(); });
+$('sDel').addEventListener('click', async () => {
+  if (!picked.size) return;
+  const ids = [...picked], uns = photos.filter(p => picked.has(p.id) && !p.saved).length;
+  if (!confirm(`${ids.length}장을 지울까요?` + (uns ? `\n이 중 ${uns}장은 아직 사진 앱에 저장하지 않았어요.` : '') + '\n지우면 되돌릴 수 없어요.')) return;
+  for (const id of ids) await DB.del(id);
+  exitSelect(); await refreshList();
+});
+
+// 한 장 보기
+let vIdx = 0, vURL = null;
+function openViewer(i) { vIdx = i; $('viewer').classList.add('show'); showV(); }
+function showV() {
+  const p = photos[vIdx]; if (!p) { $('viewer').classList.remove('show'); return; }
+  if (vURL) URL.revokeObjectURL(vURL);
+  vURL = URL.createObjectURL(p.blob || p.raw); $('vImg').src = vURL;
+  $('vTitle').textContent = `${vIdx + 1} / ${photos.length}`;
+  $('vMeta').textContent = `${new Date(p.ts).toLocaleString('ko-KR')}${p.w ? ` · ${p.w}×${p.h}` : ''} · ${p.saved ? '사진 앱에 저장됨' : '아직 저장 안 함'}`;
+  $('vSave').textContent = p.saved ? '사진 앱에 다시 저장' : '사진 앱에 저장';
+}
+$('vClose').addEventListener('click', () => { $('viewer').classList.remove('show'); renderAlbum(); });
+$('vPrev').addEventListener('click', () => { if (vIdx > 0) { vIdx--; showV(); } });
+$('vNext').addEventListener('click', () => { if (vIdx < photos.length - 1) { vIdx++; showV(); } });
+$('vSave').addEventListener('click', async () => { await shareRecs([photos[vIdx]]); showV(); });
+$('vDel').addEventListener('click', async () => {
+  const p = photos[vIdx];
+  if (!confirm('이 사진을 지울까요?' + (p.saved ? '' : '\n아직 사진 앱에 저장하지 않은 사진이에요.') + '\n지우면 되돌릴 수 없어요.')) return;
+  await DB.del(p.id); await refreshList();
+  if (vIdx >= photos.length) vIdx = photos.length - 1;
+  if (vIdx < 0) $('viewer').classList.remove('show'); else showV();
+});
+
+// 기존 사진 불러와서 변환 (원본 해상도, 원래 촬영 정보 유지)
+$('file').addEventListener('change', async e => {
+  const files = [...(e.target.files || [])]; e.target.value = '';
+  for (const f of files) {
+    try {
+      const exif = await readExif(f);
+      const id = 'i' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      await DB.put({ id, ts: f.lastModified || Date.now(), status: 'pending', raw: f, exif, saved: false, src: 'import',
+        settings: { profile: st.profile, preset: st.preset, ev: st.ev, k: st.k, dark: null } });
+    } catch (err) { alert('불러오지 못한 사진이 있어요: ' + err.message); }
+  }
+  await refreshList(); processQueue();
+});
+
+/* ================= 시작 ================= */
+(async () => {
+  try { await DB.open(); await refreshList(); processQueue(); }
+  catch (e) { alert('사진 보관함을 열지 못했어요. 사파리 개인정보 보호 모드라면 꺼 주세요.'); }
+  startCam();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
 })();
 </script>
 </body>
