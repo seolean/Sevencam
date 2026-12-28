@@ -131,14 +131,29 @@
   .dialhint2{text-align:center;font-size:10.5px;color:rgba(255,255,255,.6);height:14px}
   .adj{padding:10px 0 4px}
   input[type=file]{display:none}
+  .fbox{position:absolute;width:74px;height:74px;margin:-37px 0 0 -37px;border:1.5px solid var(--y);pointer-events:none;display:none;
+    transition:transform .25s;transform:scale(1.25)}
+  .fbox.on{display:block;transform:scale(1)}
+  .fbox.fade{opacity:.45}
+  .status{cursor:pointer}
+  .diag{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.94);display:none;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 10px)}
+  .diag.show{display:flex}
+  .diag pre{flex:1;overflow:auto;font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-all;color:#ddd;margin:8px 0}
+  .diag .row{display:flex;gap:8px}
   @media (max-height:720px){ .bottom{height:92px;padding-bottom:6px} }
 </style>
 </head>
 <body>
+<div class="diag" id="diag">
+  <b>카메라 진단 — 이 화면을 스크린샷해서 보내 주세요</b>
+  <pre id="diagTxt">불러오는 중…</pre>
+  <div class="row"><button class="pill" id="diagCopy" style="flex:1">복사</button><button class="pill" id="diagClose" style="flex:1">닫기</button></div>
+</div>
 <div class="app">
   <div class="top">
     <div class="seg" id="segDevice"><button data-v="p17">17</button><button data-v="p18p">18 Pro</button></div>
-    <div class="status" id="status">디노 세븐</div>
+    <div class="status" id="status">디노 세븐 <span style="opacity:.5">ⓘ</span></div>
     <button class="pill" id="ab">원본</button>
   </div>
 
@@ -152,6 +167,7 @@
       <canvas id="view"></canvas>
       <video id="video" playsinline muted autoplay></video>
       <div class="flash" id="flash"></div>
+      <div class="fbox" id="fbox"></div>
       <div class="badge" id="badge"></div>
       <div class="ovl">
         <div class="dialbox" id="dialbox">
@@ -229,7 +245,7 @@ const $ = id => document.getElementById(id);
 const view = $('view'), video = $('video');
 const STRIPE = 256, QUALITY = 95, SP = 14, MAX_LONG_CAP = 4032;
 
-const st = { profile: 'p17', preset: 'auto', ev: 0, k: 1, facing: 'environment', dark: 0, showOrig: false,
+const st = { tapEv: 0, profile: 'p17', preset: 'auto', ev: 0, k: 1, facing: 'environment', dark: 0, showOrig: false,
              stream: null, running: false, P: null, L: null, Pkey: '' };
 try { st.profile = localStorage.getItem('ds_profile') || 'p17'; st.facing = localStorage.getItem('ds_facing') || 'environment'; } catch (e) {}
 const saveLS = (k, v) => { try { localStorage.setItem('ds_' + k, v); } catch (e) {} };
@@ -524,7 +540,7 @@ const GLV = {
     gl.uniform1f(u.MIR, mirror ? 1 : 0); gl.uniform1f(u.MIX, L.mix); gl.uniform1f(u.RAD, Math.max(0.5, rad));
     gl.uniform1f(u.SAT, P.sat); gl.uniform1f(u.WR, P.warmR); gl.uniform1f(u.WB, P.warmB); gl.uniform1f(u.WH, P.warmHi ? 1 : 0);
     gl.uniform1f(u.GR, P.gR); gl.uniform1f(u.GG, P.gG); gl.uniform1f(u.GA, P.glowA); gl.uniform1f(u.GN, P.grain);
-    gl.uniform1f(u.K, k); gl.uniform1f(u.T, t % 1000);
+    gl.uniform1f(u.K, k); gl.uniform1f(u.T, 0.);   // 노이즈 무늬 고정 (반짝임 방지)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 };
@@ -535,14 +551,18 @@ const v2d = useGL ? null : view.getContext('2d');
 async function listDevices() {
   try {
     const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-    devs.ultra = (ds.find(d => /ultra ?wide|초광각/i.test(d.label) && !/dual|triple|듀얼|트리플/i.test(d.label)) || {}).deviceId || null;
+    devs.list = ds.map(d => d.label || '(이름 없음)');
+    const multi = /dual|triple|듀얼|트리플/i;
+    devs.ultra = (ds.find(d => /ultra|초광각|울트라/i.test(d.label) && !multi.test(d.label)) || {}).deviceId || null;
+    // 초광각이 따로 안 보이면 렌즈를 묶은 카메라(트리플/듀얼 와이드)로 줌 0.5 시도
+    devs.multi = (ds.find(d => /triple|트리플/i.test(d.label)) || ds.find(d => /dual ?wide|듀얼 ?(와이드|광각)/i.test(d.label)) || {}).deviceId || null;
     devs.wide = (ds.find(d => /^(back camera|후면 카메라)$/i.test(d.label.trim())) || {}).deviceId || null;
   } catch (e) {}
 }
 function renderZooms() {
   const z = $('zooms'); z.innerHTML = '';
   const opts = st.facing === 'user' ? [['wide', '넓게'], [1, '1×']]
-    : [...(devs.ultra ? [[0.5, '.5']] : []), [1, '1×'], [2, '2']];
+    : [...(devs.ultra || devs.multi ? [[0.5, '.5']] : []), [1, '1×'], [2, '2']];
   opts.forEach(([v, label]) => {
     const b = document.createElement('button'); b.textContent = st.zoom === v ? (typeof v === 'number' ? v + '×' : label) : label;
     if (st.zoom === v) b.classList.add('on');
@@ -551,7 +571,7 @@ function renderZooms() {
   });
 }
 async function setZoom(v) {
-  const prev = st.zoom; st.zoom = v;
+  const prev = st.zoom; st.zoom = v; st.tapEv = 0; hideFocus();
   if (st.facing === 'environment' && (prev === 0.5) !== (v === 0.5)) { await startCam(); return; }   // 렌즈 바꾸기
   await applyHwZoom(); renderZooms(); fitVF(cropOf().ar);
   flash(st.facing === 'user' ? (v === 'wide' ? '넓게' : '1×') : v + '×');
@@ -562,7 +582,8 @@ async function applyHwZoom() {
   if (!tr || !tr.getCapabilities) return;
   const caps = tr.getCapabilities();
   if (!caps.zoom) return;
-  const want = st.facing === 'environment' && st.zoom === 2 ? 2 : 1;
+  const onMulti = st.facing === 'environment' && st.zoom === 0.5 && !devs.ultra && devs.multi;
+  const want = onMulti ? caps.zoom.min : (st.facing === 'environment' && st.zoom === 2 ? 2 : 1);
   const val = Math.min(caps.zoom.max, Math.max(caps.zoom.min, want));
   try { await tr.applyConstraints({ advanced: [{ zoom: val }] }); hwZoom = val; } catch (e) { hwZoom = 1; }
 }
@@ -576,25 +597,25 @@ async function startCam() {
   }
   try {
     const v = { width: { ideal: 4032 }, height: { ideal: 3024 } };
-    if (st.facing === 'environment' && st.zoom === 0.5 && devs.ultra) v.deviceId = { exact: devs.ultra };
+    if (st.facing === 'environment' && st.zoom === 0.5 && (devs.ultra || devs.multi)) v.deviceId = { exact: devs.ultra || devs.multi };
     else if (st.facing === 'environment' && devs.wide) v.deviceId = { exact: devs.wide };
     else v.facingMode = st.facing;
     st.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: v });
     video.srcObject = st.stream;
     await video.play();
     if (!video.videoWidth) await new Promise(r => { video.onloadedmetadata = () => r(); });
-    if (!devs.wide && !devs.ultra) { await listDevices(); }
+    if (!devs.listed) { devs.listed = true; await listDevices(); }
     await applyHwZoom();
     renderZooms();
     fitVF(cropOf().ar);
     $('msg').style.display = 'none'; view.style.display = 'block';
     $('shutter').disabled = false;
-    st.running = true;
+    st.running = true; armRVFC();
     requestAnimationFrame(loop);
   } catch (err) {
     const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
     if (!denied && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError') && (devs.ultra || devs.wide)) {
-      devs.ultra = devs.wide = null; st.zoom = 1; return startCam();   // 렌즈 지정 실패 → 기본 카메라로
+      devs.ultra = devs.wide = devs.multi = null; st.zoom = 1; return startCam();   // 렌즈 지정 실패 → 기본 카메라로
     }
     $('msgText').innerHTML = denied
       ? '카메라 권한이 꺼져 있어요.<br><small>설정 → 사파리 → 카메라 → 허용 후 아래 버튼을 눌러 주세요</small>'
@@ -609,16 +630,17 @@ function stopCam() {
 $('camBtn').addEventListener('click', startCam);
 $('flip').addEventListener('click', () => {
   st.facing = st.facing === 'user' ? 'environment' : 'user'; saveLS('facing', st.facing);
-  st.zoom = 1; startCam();
+  st.zoom = 1; st.tapEv = 0; hideFocus(); startCam();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopCam();
   else if (!$('album').classList.contains('show')) startCam();
 });
 
+function evTot() { return Math.max(-1.5, Math.min(1.5, st.ev + st.tapEv)); }
 function getP() {
-  const key = [st.profile, st.preset, st.ev, st.dark.toFixed(2)].join('|');
-  if (key !== st.Pkey) { st.P = FX.makeParams(st.profile, st.preset, st.dark, st.ev); st.L = FX.layerInfo(st.profile, st.preset, st.dark); st.Pkey = key; }
+  const key = [st.profile, st.preset, evTot().toFixed(2), st.dark.toFixed(2)].join('|');
+  if (key !== st.Pkey) { st.P = FX.makeParams(st.profile, st.preset, st.dark, evTot()); st.L = FX.layerInfo(st.profile, st.preset, st.dark); st.Pkey = key; }
   return st.P;
 }
 // 번짐·밝기 측정용 작은 화면 (몇 프레임마다)
@@ -632,18 +654,91 @@ function updateTiny(c, mirror, P, L) {
   let s = 0; for (let i = 0; i < d.data.length; i += 4) s += 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
   const target = FX.darkness(s / (tw * th) / 255, st.preset);
   if (Math.abs(target - st.dark) >= 0.03) st.dark += (target - st.dark) * 0.5;
-  FX.applyFx(d.data, null, P, 1, null, 1); FX.glowMask(d.data, L.thr);
+  if (P.glowA > 0) { FX.applyFx(d.data, null, P, 1, null, 1); FX.glowMask(d.data, L.thr); } else d.data.fill(0);
   tctx.putImageData(d, 0, 0);
+  // 번짐은 천천히 바뀌게 (출렁임 방지)
+  if (glowCv.width !== tw) { glowCv.width = tw; glowCv.height = th; }
+  gcx.globalAlpha = 0.25; gcx.drawImage(tiny, 0, 0); gcx.globalAlpha = 1;
 }
+const glowCv = mk(48, 64), gcx = glowCv.getContext('2d');
+const RVFC = typeof HTMLVideoElement !== 'undefined' && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+let vfNew = true, lastDrawKey = '', rvfcOn = false;
+function armRVFC() {
+  if (!RVFC || rvfcOn) return; rvfcOn = true;
+  const cb = () => { vfNew = true; video.requestVideoFrameCallback(cb); };
+  video.requestVideoFrameCallback(cb);
+}
+
+/* ---- 탭하면 초점·노출 (아이폰 기본 카메라처럼) ---- */
+const meter = mk(40, 40), mctx = meter.getContext('2d', { willReadFrequently: true });
+let fboxT = null;
+function hideFocus() { clearTimeout(fboxT); const f = $('fbox'); if (f) f.classList.remove('on', 'fade'); }
+async function tapFocus(e) {
+  if (!st.running || !video.videoWidth) return;
+  const r = view.getBoundingClientRect();
+  const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+  if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+  const f = $('fbox'); f.style.left = (nx * 100) + '%'; f.style.top = (ny * 100) + '%';
+  f.classList.remove('on', 'fade'); void f.offsetWidth; f.classList.add('on');
+  clearTimeout(fboxT); fboxT = setTimeout(() => f.classList.add('fade'), 1200);
+  const c = cropOf(), mirror = st.facing === 'user';
+  const vx = (c.sx + (mirror ? 1 - nx : nx) * c.sw) / video.videoWidth, vy = (c.sy + ny * c.sh) / video.videoHeight;
+  // 1) 폰이 지원하면 그 지점에 초점·노출 요청
+  let hw = false;
+  const tr = st.stream && st.stream.getVideoTracks()[0];
+  try {
+    const caps = tr && tr.getCapabilities ? tr.getCapabilities() : {};
+    const adv = {};
+    if ('pointsOfInterest' in caps || navigator.mediaDevices.getSupportedConstraints().pointsOfInterest) adv.pointsOfInterest = [{ x: vx, y: vy }];
+    if (caps.focusMode && caps.focusMode.includes('single-shot')) adv.focusMode = 'single-shot';
+    else if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+    if (caps.exposureMode && caps.exposureMode.includes('single-shot')) adv.exposureMode = 'single-shot';
+    if (adv.pointsOfInterest) { await tr.applyConstraints({ advanced: [adv] }); hw = true; }
+    else if (adv.focusMode) { await tr.applyConstraints({ advanced: [{ focusMode: adv.focusMode }] }); }
+  } catch (err) { hw = false; }
+  st.lastTap = { hw, x: +vx.toFixed(3), y: +vy.toFixed(3) };
+  if (hw) { st.tapEv = 0; return; }
+  // 2) 안 되면: 누른 곳 밝기를 기준으로 노출 맞추기
+  const mw = 40, mh = Math.round(40 * c.sh / c.sw); meter.height = mh;
+  drawFrame(mctx, video, c, mw, mh, mirror);
+  const px = Math.round(nx * (mw - 1)), py = Math.round(ny * (mh - 1));
+  const d = mctx.getImageData(Math.max(0, px - 3), Math.max(0, py - 3), 7, 7).data;
+  let s = 0, n = 0; for (let i = 0; i < d.length; i += 4) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+  const lum = Math.max(4, s / n) / 255;
+  st.tapEv = Math.max(-1, Math.min(1, Math.log2(0.45 / lum) * 0.7));
+}
+$('view').addEventListener('click', tapFocus);
+
+/* ---- 카메라 진단 (상단 글자 누르기) ---- */
+async function showDiag() {
+  $('diag').classList.add('show');
+  const tr = st.stream && st.stream.getVideoTracks()[0];
+  const o = { 앱: 'v8', 화면: innerWidth + '×' + innerHeight + ' @' + devicePixelRatio, 홈화면앱: !!navigator.standalone,
+    카메라목록: devs.list || [], 찾은렌즈: { 초광각: !!devs.ultra, 묶음: !!devs.multi, 기본: !!devs.wide },
+    지금카메라: tr ? tr.label : null, 영상: video.videoWidth + '×' + video.videoHeight, 줌: st.zoom, 하드웨어줌: hwZoom,
+    프레임콜백: RVFC, 마지막탭: st.lastTap || null };
+  try { o.설정 = tr.getSettings(); } catch (e) {}
+  try { o.가능 = tr.getCapabilities(); } catch (e) {}
+  try { o.지원제약 = Object.keys(navigator.mediaDevices.getSupportedConstraints()).join(', '); } catch (e) {}
+  $('diagTxt').textContent = JSON.stringify(o, null, 1);
+}
+$('status').addEventListener('click', () => { if (!/필터 적용/.test($('status').textContent)) showDiag(); });
+$('diagClose').addEventListener('click', () => $('diag').classList.remove('show'));
+$('diagCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('diagTxt').textContent); flash('복사됨'); } catch (e) {} });
 function loop(t) {
   if (!st.running) return;
   if (video.readyState >= 2 && video.videoWidth) {
     const c = cropOf(), mirror = st.facing === 'user';
     const P = getP(), L = st.L;
-    if ((tick++ % 4) === 0) { updateTiny(c, mirror, P, L); if (useGL) GLV.setGlow(tiny); }
+    if ((tick++ % 4) === 0) { updateTiny(c, mirror, P, L); if (useGL) GLV.setGlow(glowCv); }
     if (useGL) {
-      GLV.setLUT(P, st.Pkey);
-      GLV.draw(c, P, L, mirror, st.showOrig ? 0 : st.k, t || 0);
+      // 아이폰 사파리: 새 카메라 프레임이 들어왔을 때만 그림 (빈 프레임이 끼어 깜빡이는 것 방지)
+      const drawKey = st.Pkey + '|' + st.k + '|' + st.showOrig + '|' + mirror + '|' + c.sw;
+      if (!RVFC || vfNew || drawKey !== lastDrawKey) {
+        vfNew = false; lastDrawKey = drawKey;
+        GLV.setLUT(P, st.Pkey);
+        GLV.draw(c, P, L, mirror, st.showOrig ? 0 : st.k, 0);
+      }
     } else {
       drawFrame(v2d, video, c, view.width, view.height, mirror);   // GPU가 안 되면 필터 없이 미리보기
     }
@@ -657,7 +752,7 @@ let pendingShots = 0;
 function shoot() {
   if (!st.running || video.readyState < 2 || !video.videoWidth) return;
   const c = cropOf(), mirror = st.facing === 'user';
-  const settings = { profile: st.profile, preset: st.preset, ev: st.ev, k: st.k, dark: +st.dark.toFixed(3) };
+  const settings = { profile: st.profile, preset: st.preset, ev: evTot(), k: st.k, dark: +st.dark.toFixed(3) };
   const s = Math.min(1, MAX_LONG_CAP / Math.max(c.sw, c.sh));
   const W = Math.round(c.sw * s), H = Math.round(c.sh * s);
   const cv = mk(W, H); drawFrame(cv.getContext('2d'), video, c, W, H, mirror);   // 셀카는 화면 그대로(거울)
@@ -694,7 +789,7 @@ seg.querySelectorAll('button').forEach(b => {
     st.profile = b.dataset.v; saveLS('profile', st.profile); flash(b.dataset.v === 'p17' ? '아이폰 17 기준' : '아이폰 18 Pro 기준'); });
 });
 document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('#modes button').forEach(x => x.classList.remove('on')); b.classList.add('on'); st.preset = b.dataset.p;
+  document.querySelectorAll('#modes button').forEach(x => x.classList.remove('on')); b.classList.add('on'); st.preset = b.dataset.p; st.tapEv = 0; hideFocus();
 }));
 function makeDial(el, min, max, step, value, onChange) {
   const n = Math.round((max - min) / step), track = el.firstElementChild; let cur = value, lock = false;
@@ -739,12 +834,11 @@ function flash(text) { const b = $('badge'); b.textContent = text; b.classList.a
 function updateBadge() {
   const b = $('badge'); if (b.classList.contains('y')) return;
   if (st.showOrig) { b.textContent = '원본'; b.style.display = 'block'; }
-  else if (st.preset === 'auto' && st.dark > 0.15) { b.textContent = '저조도 감지 · 몽글 ' + Math.round(st.dark * 100) + '%'; b.style.display = 'block'; }
   else b.style.display = 'none';
 }
 function renderStatus(n) {
   const pend = n != null ? n : photos.filter(p => p.status === 'pending').length + pendingShots;
-  $('status').innerHTML = pend ? `필터 적용 중 <b>${pend}</b>장 · 사진은 저장돼 있어요` : '디노 세븐';
+  $('status').innerHTML = pend ? `필터 적용 중 <b>${pend}</b>장 · 사진은 저장돼 있어요` : '디노 세븐 <span style="opacity:.5">ⓘ</span>';
 }
 let thumbURL = null;
 function renderThumbAndCount() {

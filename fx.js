@@ -1,21 +1,24 @@
 /* 세븐캠 공통 색 처리 — 페이지(미리보기)와 worker(저장)가 같이 씀 */
 (function (root) {
   // 기종별 보정: 18 Pro는 기본 보정(선명도·HDR)이 더 강해서 더 세게 되돌림
-  // v2 피드백: 몽글(흐림) 거의 제거 · 색감 위주 · 덜 쨍하게(채도·대비 낮춤)
+  // v3 방향: 아이폰 7 = 실제에 가까운 색 · 과한 샤프닝 없음 · 살짝 부드러움 · 저조도에선 채도 낮고 잔노이즈
+  // 최신 아이폰의 노랗고 쨍한 보정을 되돌림 → 중립~살짝 시원, 채도·대비 낮춤 (18 Pro가 더 노래서 조금 더)
   var PROFILES = {
-    p17:   { soft: 0.90, mix: 0.12, bp: 0.022, toe: 1.08, green: 1.00, sat: 0.93 },
-    p18p:  { soft: 0.88, mix: 0.16, bp: 0.026, toe: 1.11, green: 1.15, sat: 0.91 }
+    p17:   { soft: 0.92, mix: 0.22, bp: 0.010, toe: 1.03, green: 1.00, sat: 0.86, cool: 1.0, sh: 0.80 },
+    p18p:  { soft: 0.92, mix: 0.24, bp: 0.012, toe: 1.04, green: 1.10, sat: 0.84, cool: 1.3, sh: 0.78 }
   };
+  // warm: 노출 날림 모드만 살짝 따뜻하게 (블로그 감성)
   var PRESETS = {
-    auto:  { gain: 1.00, glow: 0.12, thr: 0.74, warm: 1.0, forceDark: 0 },
-    dark:  { gain: 1.08, glow: 0.22, thr: 0.70, warm: 1.0, forceDark: 1 },
-    blown: { gain: 1.32, glow: 0.30, thr: 0.62, warm: 1.6, forceDark: 0 }
+    auto:  { gain: 1.00, glow: 0.00, thr: 0.80, warm: 0, forceDark: 0 },
+    dark:  { gain: 1.06, glow: 0.10, thr: 0.74, warm: 0, forceDark: 1 },
+    blown: { gain: 1.30, glow: 0.20, thr: 0.64, warm: 1, forceDark: 0 }
   };
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
   function darkness(avgLum, preset) {
-    return PRESETS[preset].forceDark ? 1 : clamp01((0.32 - avgLum) / 0.18);
+    // 자동 판단은 화면 깜빡임 원인 → 저조도 모드를 골랐을 때만 적용
+    return PRESETS[preset].forceDark ? 1 : 0;
   }
 
   // 화면에서 쓰는 레이어 크기 결정값
@@ -24,7 +27,7 @@
     return {
       soft: D.soft - 0.12 * dark,          // 줄였다 키우는 비율 (작을수록 몽글)
       mix: Math.min(0.6, D.mix + 0.18 * dark),
-      glowA: S.glow + 0.08 * dark,
+      glowA: S.glow,
       thr: S.thr
     };
   }
@@ -38,17 +41,22 @@
       var x = (i / 255) * gain;                         // 노출 (날림이면 하얗게 클리핑)
       x = Math.max(0, (x - D.bp) / (1 - D.bp));         // 블랙 포인트 내림 = 진한 어둠
       if (x < 0.4) x = 0.4 * Math.pow(x / 0.4, D.toe);  // 암부 토
+      if (x > D.sh && gain < 1.2) {                     // 밝은 곳은 부드럽게 (쨍함↓), 날림 모드는 그대로 하얗게
+        var r = 1 - D.sh, t = Math.min(1, (x - D.sh) / r);
+        x = x - 0.12 * t * t * r;
+      }
       lut[i] = x > 1 ? 1 : x;
     }
     var L = layerInfo(profile, preset, dark);
     return {
       lut: lut,
-      sat: D.sat - 0.10 * dark,
-      warmR: 1 + 0.03 * S.warm,
-      warmB: 1 - 0.04 * S.warm,
-      warmHi: S.warm > 1,
-      grain: 0.006 + 0.014 * dark,
-      gR: 0.22 * D.green, gG: 0.10 * D.green,
+      sat: D.sat - 0.12 * dark,
+      warmR: 1 - 0.012 * D.cool + 0.03 * S.warm,
+      warmB: 1 + 0.018 * D.cool - 0.04 * S.warm,
+      warmHi: S.warm > 0,
+      grain: 0.004 + 0.012 * dark,
+      // 초록: 노랑 쪽으로 밀지 않고 살짝 흐리게(회색 쪽)만
+      gR: 0.04 * D.green, gG: 0.10 * D.green,
       glowA: L.glowA
     };
   }
