@@ -5,7 +5,11 @@
   // 최신 아이폰의 노랗고 쨍한 보정을 되돌림 → 중립~살짝 시원, 채도·대비 낮춤 (18 Pro가 더 노래서 조금 더)
   var PROFILES = {
     p17:   { soft: 0.92, mix: 0.22, bp: 0.010, toe: 1.03, green: 1.00, sat: 0.86, cool: 1.0, sh: 0.80 },
-    p18p:  { soft: 0.92, mix: 0.24, bp: 0.012, toe: 1.04, green: 1.10, sat: 0.84, cool: 1.3, sh: 0.78 }
+    p18p:  { soft: 0.92, mix: 0.24, bp: 0.012, toe: 1.04, green: 1.10, sat: 0.84, cool: 1.3, sh: 0.78 },
+    // 셀카(전면) 전용: 아이폰 7 전면 7MP 느낌 — 선명함 확실히 빼고, 밝은 배경은 살짝 날리고, 어둠은 진하게,
+    // 최신 셀카의 노랗고 뽀얀 피부를 중립으로, 잔노이즈 약간 (hi: 밝은 부분 키우기, sh 1 = 롤오프 없음)
+    p17f:  { soft: 0.70, mix: 0.70, bp: 0.030, toe: 1.12, green: 1.00, sat: 0.82, cool: 1.8, sh: 1.0, hi: 1.30, grain: 0.012, skin: 1 },
+    p18pf: { soft: 0.68, mix: 0.72, bp: 0.034, toe: 1.14, green: 1.10, sat: 0.80, cool: 2.1, sh: 1.0, hi: 1.32, grain: 0.012, skin: 1 }
   };
   // warm: 노출 날림 모드만 살짝 따뜻하게 (블로그 감성)
   var PRESETS = {
@@ -41,6 +45,7 @@
       var x = (i / 255) * gain;                         // 노출 (날림이면 하얗게 클리핑)
       x = Math.max(0, (x - D.bp) / (1 - D.bp));         // 블랙 포인트 내림 = 진한 어둠
       if (x < 0.4) x = 0.4 * Math.pow(x / 0.4, D.toe);  // 암부 토
+      if (D.hi && x > 0.74) x = 0.74 + (x - 0.74) * D.hi;  // 셀카: 좁은 표현 폭 → 밝은 곳이 쉽게 날아감
       if (x > D.sh && gain < 1.2) {                     // 밝은 곳은 부드럽게 (쨍함↓), 날림 모드는 그대로 하얗게
         var r = 1 - D.sh, t = Math.min(1, (x - D.sh) / r);
         x = x - 0.12 * t * t * r;
@@ -54,7 +59,7 @@
       warmR: 1 - 0.012 * D.cool + 0.03 * S.warm,
       warmB: 1 + 0.018 * D.cool - 0.04 * S.warm,
       warmHi: S.warm > 0,
-      grain: 0.004 + 0.012 * dark,
+      grain: (D.grain || 0.004) + 0.012 * dark,
       // 초록: 노랑 쪽으로 밀지 않고 살짝 흐리게(회색 쪽)만
       gR: 0.04 * D.green, gG: 0.10 * D.green,
       glowA: L.glowA

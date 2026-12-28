@@ -652,10 +652,12 @@ document.addEventListener('visibilitychange', () => {
   else if (!$('album').classList.contains('show')) startCam();
 });
 
+// 셀카(전면)는 전용 색감
+function profKey() { return st.profile + (st.facing === 'user' ? 'f' : ''); }
 function evTot() { return Math.max(-1.5, Math.min(1.5, st.ev + st.tapEv)); }
 function getP() {
-  const key = [st.profile, st.preset, evTot().toFixed(2), st.dark.toFixed(2)].join('|');
-  if (key !== st.Pkey) { st.P = FX.makeParams(st.profile, st.preset, st.dark, evTot()); st.L = FX.layerInfo(st.profile, st.preset, st.dark); st.Pkey = key; }
+  const pk = profKey(), key = [pk, st.preset, evTot().toFixed(2), st.dark.toFixed(2)].join('|');
+  if (key !== st.Pkey) { st.P = FX.makeParams(pk, st.preset, st.dark, evTot()); st.L = FX.layerInfo(pk, st.preset, st.dark); st.Pkey = key; }
   return st.P;
 }
 // 번짐·밝기 측정용 작은 화면 (몇 프레임마다)
@@ -746,7 +748,7 @@ view.style.touchAction = 'none';
 async function showDiag() {
   $('diag').classList.add('show');
   const tr = st.stream && st.stream.getVideoTracks()[0];
-  const o = { 앱: 'v9', 화면: innerWidth + '×' + innerHeight + ' @' + devicePixelRatio, 홈화면앱: !!navigator.standalone,
+  const o = { 앱: 'v10', 화면: innerWidth + '×' + innerHeight + ' @' + devicePixelRatio, 홈화면앱: !!navigator.standalone,
     카메라목록: devs.list || [], 찾은렌즈: { 초광각: !!devs.ultra, 묶음: !!devs.multi, 기본: !!devs.wide },
     지금카메라: tr ? tr.label : null, 영상: video.videoWidth + '×' + video.videoHeight, 줌: st.zoom, 제외렌즈: devs.bad.size, 하드웨어줌: hwZoom,
     프레임콜백: RVFC, 마지막탭: st.lastTap || null };
@@ -785,7 +787,7 @@ let pendingShots = 0;
 function shoot() {
   if (!st.running || video.readyState < 2 || !video.videoWidth) return;
   const c = cropOf(), mirror = st.facing === 'user';
-  const settings = { profile: st.profile, preset: st.preset, ev: evTot(), k: st.k, dark: +st.dark.toFixed(3) };
+  const settings = { profile: profKey(), preset: st.preset, ev: evTot(), k: st.k, dark: +st.dark.toFixed(3) };
   const s = Math.min(1, MAX_LONG_CAP / Math.max(c.sw, c.sh));
   const W = Math.round(c.sw * s), H = Math.round(c.sh * s);
   const cv = mk(W, H); drawFrame(cv.getContext('2d'), video, c, W, H, mirror);   // 셀카는 화면 그대로(거울)
