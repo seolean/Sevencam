@@ -1,6 +1,6 @@
 {
-  "name": "세븐캠 — 아이폰 7 감성 변환",
-  "short_name": "세븐캠",
+  "name": "디노 세븐 — 아이폰 7 감성 카메라",
+  "short_name": "디노 세븐",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

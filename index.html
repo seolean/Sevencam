@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="세븐캠">
+<meta name="apple-mobile-web-app-title" content="디노 세븐">
 <meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<title>세븐캠</title>
+<title>디노 세븐</title>
 <style>
   /* 기준 화면: 아이폰 17 · 18 Pro (402×874pt) — 아이폰 카메라 앱 배치 */
   :root{--y:#ffd60a;--sub:#9a9aa1;--chip:rgba(255,255,255,.12)}
@@ -106,7 +106,7 @@
 <div class="app">
   <div class="top">
     <button class="pill" id="resBtn">저장 <b id="resLabel">12MP</b></button>
-    <div class="toptitle" id="info">세븐캠</div>
+    <div class="toptitle" id="info">디노 세븐</div>
     <div class="seg" id="segDevice">
       <button data-v="p17">17</button>
       <button data-v="p18p">18 Pro</button>
@@ -358,7 +358,7 @@
     return [Math.round(W * s), Math.round(H * s)];
   }
   function updateInfo() {
-    if (!st.img) { $('info').textContent = '세븐캠'; return; }
+    if (!st.img) { $('info').textContent = '디노 세븐'; return; }
     const [w, h] = outSize();
     $('info').textContent = `${(w * h / 1e6).toFixed(0)}MP · ${w}×${h}${st.exif ? ' · 📍' : ''}`;
   }
