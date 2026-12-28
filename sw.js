@@ -1,5 +1,5 @@
 /* 세븐캠 오프라인 캐시: 한 번 열면 데이터 없이도 실행 */
-const CACHE = 'sevencam-v2';
+const CACHE = 'sevencam-v3';
 const FILES = ['./', 'index.html', 'fx.js', 'worker.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
