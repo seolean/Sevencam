@@ -177,7 +177,7 @@ self.onmessage = function (e) {
       setQuality(m.quality || 95);
       resetOut();
       job = { W: m.W, H: m.H, PW: Math.ceil(m.W / 16) * 16, dcY: 0, dcU: 0, dcV: 0, rowsDone: 0, seed: 987654321,
-              P: SevenFX.makeParams(m.profile, m.preset, m.dark), k: m.k, pend: null, pendRows: 0 };
+              P: SevenFX.makeParams(m.profile, m.preset, m.dark, m.ev), k: m.k, pend: null, pendRows: 0 };
       Yrow = new Float32Array(job.PW * 16); Urow = new Float32Array(job.PW * 16); Vrow = new Float32Array(job.PW * 16);
       writeHeaders(m.W, m.H, m.exif ? new Uint8Array(m.exif) : null);
       self.postMessage({ type: 'ready' });

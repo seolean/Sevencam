@@ -28,11 +28,13 @@
     };
   }
 
-  function makeParams(profile, preset, dark) {
+  // ev: 밝기 다이얼 (-1 ~ +1 스톱). 프리셋 노출에 곱해짐
+  function makeParams(profile, preset, dark, ev) {
     var D = PROFILES[profile], S = PRESETS[preset];
+    var gain = S.gain * Math.pow(2, ev || 0);
     var lut = new Float32Array(256);
     for (var i = 0; i < 256; i++) {
-      var x = (i / 255) * S.gain;                       // 노출 (날림이면 하얗게 클리핑)
+      var x = (i / 255) * gain;                         // 노출 (날림이면 하얗게 클리핑)
       x = Math.max(0, (x - D.bp) / (1 - D.bp));         // 블랙 포인트 내림 = 진한 어둠
       if (x < 0.4) x = 0.4 * Math.pow(x / 0.4, D.toe);  // 암부 토
       lut[i] = x > 1 ? 1 : x;
