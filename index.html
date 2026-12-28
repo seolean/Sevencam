@@ -116,6 +116,20 @@
   .vimg img{max-width:100%;max-height:100%;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
   .vmeta{text-align:center;font-size:12px;color:var(--sub);padding:6px}
   .vbtns{display:flex;gap:8px;padding:8px 12px 12px}
+  /* v3: 뷰파인더 꽉 차게 + 줌/다이얼을 화면 위에 겹치기 */
+  .stage{display:flex;align-items:flex-start;justify-content:center}
+  .vf{position:relative;background:#0a0a0a;overflow:hidden;flex:none}
+  .vf #view{width:100%;height:100%;display:none}
+  .ovl{position:absolute;left:0;right:0;bottom:10px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+  .ovl > *{pointer-events:auto}
+  .zooms{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.32);padding:4px;border-radius:24px}
+  .zooms button{min-width:36px;height:36px;padding:0 6px;border-radius:18px;background:rgba(0,0,0,.5);font-size:12px;font-weight:800;color:#fff}
+  .zooms button.on{color:var(--y);min-width:42px;height:42px;border-radius:21px;font-size:13px}
+  .dialbox{width:100%;display:none;padding-top:6px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55))}
+  .dialbox.open{display:block}
+  .dialbox .dialwrap{margin-top:0}
+  .dialhint2{text-align:center;font-size:10.5px;color:rgba(255,255,255,.6);height:14px}
+  .adj{padding:10px 0 4px}
   input[type=file]{display:none}
   @media (max-height:720px){ .bottom{height:92px;padding-bottom:6px} }
 </style>
@@ -129,25 +143,33 @@
   </div>
 
   <div class="stage" id="stage">
-    <div class="msg" id="msg">
-      <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
-      <span id="msgText">카메라를 켜는 중…</span>
-      <button class="go" id="camBtn" style="display:none">카메라 켜기</button>
+    <div class="vf" id="vf">
+      <div class="msg" id="msg" style="position:absolute;inset:0;justify-content:center">
+        <span class="big"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+        <span id="msgText">카메라를 켜는 중…</span>
+        <button class="go" id="camBtn" style="display:none">카메라 켜기</button>
+      </div>
+      <canvas id="view"></canvas>
+      <video id="video" playsinline muted autoplay></video>
+      <div class="flash" id="flash"></div>
+      <div class="badge" id="badge"></div>
+      <div class="ovl">
+        <div class="dialbox" id="dialbox">
+          <div class="dialwrap">
+            <div class="dial" id="dialEv"><div class="track"></div></div>
+            <div class="dial" id="dialK" style="display:none"><div class="track"></div></div>
+            <div class="mark"></div>
+          </div>
+          <div class="dialhint2">좌우로 밀기 · 버튼 꾹 누르면 초기화</div>
+        </div>
+        <div class="zooms" id="zooms"></div>
+      </div>
     </div>
-    <canvas id="view"></canvas>
-    <video id="video" playsinline muted autoplay></video>
-    <div class="flash" id="flash"></div>
-    <div class="badge" id="badge"></div>
   </div>
 
   <div class="adj">
-    <button class="chip on" data-dial="ev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>밝기 <span class="v" id="evVal">±0.0</span></button>
+    <button class="chip" data-dial="ev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>밝기 <span class="v" id="evVal">±0.0</span></button>
     <button class="chip" data-dial="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>강도 <span class="v" id="kVal">100</span></button>
-  </div>
-  <div class="dialwrap">
-    <div class="dial" id="dialEv"><div class="track"></div></div>
-    <div class="dial" id="dialK" style="display:none"><div class="track"></div></div>
-    <div class="mark"></div>
   </div>
 
   <div class="modes" id="modes">
@@ -204,7 +226,7 @@
 'use strict';
 const FX = window.SevenFX;
 const $ = id => document.getElementById(id);
-const view = $('view'), vctx = view.getContext('2d'), video = $('video');
+const view = $('view'), video = $('video');
 const STRIPE = 256, QUALITY = 95, SP = 14, MAX_LONG_CAP = 4032;
 
 const st = { profile: 'p17', preset: 'auto', ev: 0, k: 1, facing: 'environment', dark: 0, showOrig: false,
@@ -396,24 +418,25 @@ async function processQueue() {
   } finally { processing = false; renderStatus(); }
 }
 
-/* ================= 카메라 (실시간 미리보기) ================= */
-let pw = 720, ph = 960;
-let base, bctx, small, sctx, tiny, tctx, gup, gctx2, origC, octx, procC, pctx;
-function setupPreview(w, h) {
-  pw = Math.round(w); ph = Math.round(h);
-  base = mk(pw, ph); bctx = base.getContext('2d', { willReadFrequently: true });
-  gup = mk(pw, ph); gctx2 = gup.getContext('2d', { willReadFrequently: true });
-  origC = mk(pw, ph); octx = origC.getContext('2d');
-  procC = mk(pw, ph); pctx = procC.getContext('2d');
-  view.width = pw; view.height = ph;
-  st.Pkey = '';
+/* ================= 카메라 (실시간 미리보기: GPU) ================= */
+const DPR = Math.min(window.devicePixelRatio || 1, 3);
+// 줌: 후면 0.5×(초광각 렌즈) · 1× · 2× / 전면 넓게 · 1×(기본 카메라처럼 약 1.2×)
+st.zoom = st.facing === 'user' ? 1 : 1;
+const devs = { ultra: null, wide: null, front: null };
+let hwZoom = 1;              // 폰이 지원하는 하드웨어 줌 값
+function digitalZoom() {
+  if (st.facing === 'user') return st.zoom === 'wide' ? 1 : 1.2;
+  if (st.zoom === 2) return hwZoom >= 2 ? 1 : 2;
+  if (st.zoom === 0.5) return devs.ultra ? 1 : 1;   // 초광각은 렌즈 자체를 바꿈
+  return 1;
 }
 function cropOf() {
   const vw = video.videoWidth, vh = video.videoHeight;
   const ar = vh >= vw ? 3 / 4 : 4 / 3;      // 4:3 고정
   let sw = vw, sh = vh;
   if (vw / vh > ar) sw = vh * ar; else sh = vw / ar;
-  return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh };
+  const z = digitalZoom(); sw /= z; sh /= z;
+  return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh, ar };
 }
 function drawFrame(ctx, srcEl, c, W, H, mirror) {
   ctx.save();
@@ -421,6 +444,129 @@ function drawFrame(ctx, srcEl, c, W, H, mirror) {
   ctx.drawImage(srcEl, c.sx, c.sy, c.sw, c.sh, 0, 0, W, H);
   ctx.restore();
 }
+// 뷰파인더를 화면 폭에 최대한 꽉 차게
+function fitVF(ar) {
+  const stg = $('stage'), vf = $('vf');
+  const W = stg.clientWidth, H = stg.clientHeight;
+  let w = W, h = W / ar;
+  if (h > H) { h = H; w = H * ar; }
+  vf.style.width = Math.round(w) + 'px'; vf.style.height = Math.round(h) + 'px';
+  view.width = Math.round(w * DPR); view.height = Math.round(h * DPR);
+  if (GLV.gl) GLV.gl.viewport(0, 0, view.width, view.height);
+}
+window.addEventListener('resize', () => { if (video.videoWidth) fitVF(cropOf().ar); });
+
+/* ---- WebGL 필터 (fx.js와 같은 계산) ---- */
+const GLV = {
+  gl: null,
+  init() {
+    const gl = view.getContext('webgl', { premultipliedAlpha: false, antialias: false });
+    if (!gl) return false;
+    const vs = `attribute vec2 p;varying vec2 v;void main(){v=vec2((p.x+1.)*.5,(1.-p.y)*.5);gl_Position=vec4(p,0.,1.);}`;
+    const fs = `precision mediump float;varying vec2 v;
+      uniform sampler2D V,LUT,G;uniform vec4 C;uniform vec2 TX;
+      uniform float MIR,MIX,RAD,SAT,WR,WB,WH,GR,GG,GA,GN,K,T;
+      float lu(float x){return texture2D(LUT,vec2(x*255./256.+.5/256.,.5)).r;}
+      void main(){
+        vec2 u=v; if(MIR>.5) u.x=1.-u.x;
+        vec2 t=C.xy+u*C.zw;
+        vec3 o=texture2D(V,t).rgb;
+        vec2 r=TX*RAD;
+        vec3 s=(texture2D(V,t+vec2(r.x,r.y)).rgb+texture2D(V,t+vec2(-r.x,r.y)).rgb+texture2D(V,t+vec2(r.x,-r.y)).rgb+texture2D(V,t-r).rgb)*.25;
+        vec3 c=mix(o,s,MIX);
+        c=vec3(lu(c.r),lu(c.g),lu(c.b));
+        if(c.g>=c.r&&c.g>=c.b){float k=c.g-max(c.r,c.b);if(k>.02){c.r+=k*GR;c.g-=k*GG;}}
+        float l=dot(c,vec3(.299,.587,.114));
+        c=vec3(l)+(c-vec3(l))*SAT; c.r*=WR; c.b*=WB;
+        if(WH>.5&&l>.7){c.r*=1.02;c.b*=.97;}
+        float n=(fract(sin(dot(gl_FragCoord.xy+T,vec2(12.9898,78.233)))*43758.5453)-.5)*GN*(1.-l*.6);
+        c=clamp(c+n,0.,1.);
+        vec3 g=texture2D(G,v).rgb*GA; c=1.-(1.-c)*(1.-g);
+        gl_FragColor=vec4(mix(o,c,K),1.);
+      }`;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
+    gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tex = unit => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); return t; };
+    this.tV = tex(0); this.tL = tex(1); this.tG = tex(2);
+    this.u = {}; ['V', 'LUT', 'G', 'C', 'TX', 'MIR', 'MIX', 'RAD', 'SAT', 'WR', 'WB', 'WH', 'GR', 'GG', 'GA', 'GN', 'K', 'T'].forEach(n => this.u[n] = gl.getUniformLocation(pr, n));
+    gl.uniform1i(this.u.V, 0); gl.uniform1i(this.u.LUT, 1); gl.uniform1i(this.u.G, 2);
+    this.gl = gl; this.lutKey = '';
+    return true;
+  },
+  setLUT(P, key) {
+    if (key === this.lutKey) return; this.lutKey = key;
+    const gl = this.gl, d = new Uint8Array(256 * 4);
+    for (let i = 0; i < 256; i++) { const v = Math.round(P.lut[i] * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tL);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
+  },
+  setGlow(canvas) {
+    const gl = this.gl; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.tG);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  },
+  draw(c, P, L, mirror, k, t) {
+    const gl = this.gl, u = this.u, vw = video.videoWidth, vh = video.videoHeight;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tV);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    gl.uniform4f(u.C, c.sx / vw, c.sy / vh, c.sw / vw, c.sh / vh);
+    gl.uniform2f(u.TX, 1 / vw, 1 / vh);
+    // 몽글 반경: 저장 사진의 "줄였다 키우기"와 비슷한 흐림 정도
+    const rad = (1 / Math.max(0.05, L.soft) - 1) * 2;
+    gl.uniform1f(u.MIR, mirror ? 1 : 0); gl.uniform1f(u.MIX, L.mix); gl.uniform1f(u.RAD, Math.max(0.5, rad));
+    gl.uniform1f(u.SAT, P.sat); gl.uniform1f(u.WR, P.warmR); gl.uniform1f(u.WB, P.warmB); gl.uniform1f(u.WH, P.warmHi ? 1 : 0);
+    gl.uniform1f(u.GR, P.gR); gl.uniform1f(u.GG, P.gG); gl.uniform1f(u.GA, P.glowA); gl.uniform1f(u.GN, P.grain);
+    gl.uniform1f(u.K, k); gl.uniform1f(u.T, t % 1000);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+};
+let useGL = false;
+try { useGL = GLV.init(); } catch (e) { useGL = false; console.error('GL init', e && e.message); }
+const v2d = useGL ? null : view.getContext('2d');
+
+async function listDevices() {
+  try {
+    const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    devs.ultra = (ds.find(d => /ultra ?wide|초광각/i.test(d.label) && !/dual|triple|듀얼|트리플/i.test(d.label)) || {}).deviceId || null;
+    devs.wide = (ds.find(d => /^(back camera|후면 카메라)$/i.test(d.label.trim())) || {}).deviceId || null;
+  } catch (e) {}
+}
+function renderZooms() {
+  const z = $('zooms'); z.innerHTML = '';
+  const opts = st.facing === 'user' ? [['wide', '넓게'], [1, '1×']]
+    : [...(devs.ultra ? [[0.5, '.5']] : []), [1, '1×'], [2, '2']];
+  opts.forEach(([v, label]) => {
+    const b = document.createElement('button'); b.textContent = st.zoom === v ? (typeof v === 'number' ? v + '×' : label) : label;
+    if (st.zoom === v) b.classList.add('on');
+    b.addEventListener('click', () => setZoom(v));
+    z.appendChild(b);
+  });
+}
+async function setZoom(v) {
+  const prev = st.zoom; st.zoom = v;
+  if (st.facing === 'environment' && (prev === 0.5) !== (v === 0.5)) { await startCam(); return; }   // 렌즈 바꾸기
+  await applyHwZoom(); renderZooms(); fitVF(cropOf().ar);
+  flash(st.facing === 'user' ? (v === 'wide' ? '넓게' : '1×') : v + '×');
+}
+async function applyHwZoom() {
+  hwZoom = 1;
+  const tr = st.stream && st.stream.getVideoTracks()[0];
+  if (!tr || !tr.getCapabilities) return;
+  const caps = tr.getCapabilities();
+  if (!caps.zoom) return;
+  const want = st.facing === 'environment' && st.zoom === 2 ? 2 : 1;
+  const val = Math.min(caps.zoom.max, Math.max(caps.zoom.min, want));
+  try { await tr.applyConstraints({ advanced: [{ zoom: val }] }); hwZoom = val; } catch (e) { hwZoom = 1; }
+}
+
 async function startCam() {
   stopCam();
   $('msg').style.display = 'flex'; view.style.display = 'none';
@@ -429,19 +575,27 @@ async function startCam() {
     $('msgText').innerHTML = '이 브라우저에서는 카메라를 쓸 수 없어요.<br>사파리로 열어 주세요.'; return;
   }
   try {
-    st.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
-      video: { facingMode: st.facing, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+    const v = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+    if (st.facing === 'environment' && st.zoom === 0.5 && devs.ultra) v.deviceId = { exact: devs.ultra };
+    else if (st.facing === 'environment' && devs.wide) v.deviceId = { exact: devs.wide };
+    else v.facingMode = st.facing;
+    st.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: v });
     video.srcObject = st.stream;
     await video.play();
     if (!video.videoWidth) await new Promise(r => { video.onloadedmetadata = () => r(); });
-    const c = cropOf(), s = 960 / Math.max(c.sw, c.sh);
-    setupPreview(c.sw * s, c.sh * s);
+    if (!devs.wide && !devs.ultra) { await listDevices(); }
+    await applyHwZoom();
+    renderZooms();
+    fitVF(cropOf().ar);
     $('msg').style.display = 'none'; view.style.display = 'block';
     $('shutter').disabled = false;
-    st.running = true; frameTimes = [];
+    st.running = true;
     requestAnimationFrame(loop);
   } catch (err) {
     const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+    if (!denied && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError') && (devs.ultra || devs.wide)) {
+      devs.ultra = devs.wide = null; st.zoom = 1; return startCam();   // 렌즈 지정 실패 → 기본 카메라로
+    }
     $('msgText').innerHTML = denied
       ? '카메라 권한이 꺼져 있어요.<br><small>설정 → 사파리 → 카메라 → 허용 후 아래 버튼을 눌러 주세요</small>'
       : '카메라를 켜지 못했어요.<br><small>' + (err && err.name || '') + '</small>';
@@ -453,55 +607,45 @@ function stopCam() {
   if (st.stream) { st.stream.getTracks().forEach(t => t.stop()); st.stream = null; }
 }
 $('camBtn').addEventListener('click', startCam);
-$('flip').addEventListener('click', () => { st.facing = st.facing === 'user' ? 'environment' : 'user'; saveLS('facing', st.facing); startCam(); });
+$('flip').addEventListener('click', () => {
+  st.facing = st.facing === 'user' ? 'environment' : 'user'; saveLS('facing', st.facing);
+  st.zoom = 1; startCam();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopCam();
   else if (!$('album').classList.contains('show')) startCam();
 });
 
-let frameTimes = [], lumTick = 0, seed = 12345;
 function getP() {
   const key = [st.profile, st.preset, st.ev, st.dark.toFixed(2)].join('|');
   if (key !== st.Pkey) { st.P = FX.makeParams(st.profile, st.preset, st.dark, st.ev); st.L = FX.layerInfo(st.profile, st.preset, st.dark); st.Pkey = key; }
   return st.P;
 }
-function loop() {
+// 번짐·밝기 측정용 작은 화면 (몇 프레임마다)
+const tiny = mk(48, 64), tctx = tiny.getContext('2d', { willReadFrequently: true });
+let tick = 0;
+function updateTiny(c, mirror, P, L) {
+  const tw = c.ar < 1 ? 48 : 64, th = c.ar < 1 ? 64 : 48;
+  if (tiny.width !== tw) { tiny.width = tw; tiny.height = th; }
+  drawFrame(tctx, video, c, tw, th, mirror);
+  const d = tctx.getImageData(0, 0, tw, th);
+  let s = 0; for (let i = 0; i < d.data.length; i += 4) s += 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
+  const target = FX.darkness(s / (tw * th) / 255, st.preset);
+  if (Math.abs(target - st.dark) >= 0.03) st.dark += (target - st.dark) * 0.5;
+  FX.applyFx(d.data, null, P, 1, null, 1); FX.glowMask(d.data, L.thr);
+  tctx.putImageData(d, 0, 0);
+}
+function loop(t) {
   if (!st.running) return;
   if (video.readyState >= 2 && video.videoWidth) {
-    const t0 = performance.now();
     const c = cropOf(), mirror = st.facing === 'user';
-    drawFrame(bctx, video, c, pw, ph, mirror);
-    if ((lumTick++ % 12) === 0) {   // 어두운 정도 (가끔만, 부드럽게)
-      const d = bctx.getImageData(0, 0, pw, ph).data; let s = 0, n = 0;
-      for (let i = 0; i < d.length; i += 4 * 97) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
-      const target = FX.darkness(s / n / 255, st.preset);
-      if (Math.abs(target - st.dark) >= 0.03) st.dark += (target - st.dark) * 0.5;
-    }
-    if (st.showOrig) {
-      vctx.drawImage(base, 0, 0);
+    const P = getP(), L = st.L;
+    if ((tick++ % 4) === 0) { updateTiny(c, mirror, P, L); if (useGL) GLV.setGlow(tiny); }
+    if (useGL) {
+      GLV.setLUT(P, st.Pkey);
+      GLV.draw(c, P, L, mirror, st.showOrig ? 0 : st.k, t || 0);
     } else {
-      const P = getP(), L = st.L;
-      if (st.k < 1) octx.drawImage(base, 0, 0);
-      const sw = Math.max(1, Math.round(pw * L.soft)), sh = Math.max(1, Math.round(ph * L.soft));
-      if (!small || small.width !== sw || small.height !== sh) { small = mk(sw, sh); sctx = small.getContext('2d'); }
-      sctx.imageSmoothingQuality = 'high'; sctx.drawImage(base, 0, 0, sw, sh);
-      const tw = Math.max(4, Math.round(pw * 0.06)), th = Math.max(4, Math.round(ph * 0.06));
-      if (!tiny || tiny.width !== tw || tiny.height !== th) { tiny = mk(tw, th); tctx = tiny.getContext('2d', { willReadFrequently: true }); }
-      tctx.drawImage(small, 0, 0, tw, th);
-      const td = tctx.getImageData(0, 0, tw, th);
-      FX.applyFx(td.data, null, P, 1, null, 1); FX.glowMask(td.data, L.thr); tctx.putImageData(td, 0, 0);
-      bctx.globalAlpha = L.mix; bctx.imageSmoothingQuality = 'high'; bctx.drawImage(small, 0, 0, pw, ph); bctx.globalAlpha = 1;
-      gctx2.imageSmoothingQuality = 'high'; gctx2.drawImage(tiny, 0, 0, pw, ph);
-      const img = bctx.getImageData(0, 0, pw, ph);
-      seed = FX.applyFx(img.data, gctx2.getImageData(0, 0, pw, ph).data, P, seed, null, 1);
-      if (st.k < 1) { pctx.putImageData(img, 0, 0); vctx.globalAlpha = 1; vctx.drawImage(origC, 0, 0); vctx.globalAlpha = st.k; vctx.drawImage(procC, 0, 0); vctx.globalAlpha = 1; }
-      else vctx.putImageData(img, 0, 0);
-    }
-    const dt = performance.now() - t0; frameTimes.push(dt);   // 느리면 미리보기 해상도 자동 조절
-    if (frameTimes.length >= 20) {
-      const avg = frameTimes.reduce((a, b) => a + b) / frameTimes.length; frameTimes = [];
-      if (avg > 38 && pw > 360) setupPreview(pw * 0.8, ph * 0.8);
-      else if (avg < 14 && pw < 900) setupPreview(pw * 1.15, ph * 1.15);
+      drawFrame(v2d, video, c, view.width, view.height, mirror);   // GPU가 안 되면 필터 없이 미리보기
     }
     updateBadge();
   }
@@ -555,7 +699,7 @@ document.querySelectorAll('#modes button').forEach(b => b.addEventListener('clic
 function makeDial(el, min, max, step, value, onChange) {
   const n = Math.round((max - min) / step), track = el.firstElementChild; let cur = value, lock = false;
   const layout = () => { const half = el.clientWidth / 2; track.style.width = (n * SP + 2 + half * 2) + 'px'; track.style.padding = `0 ${half}px`; };
-  const set = v => { cur = v; lock = true; el.scrollLeft = Math.round((v - min) / step) * SP; requestAnimationFrame(() => { lock = false; }); };
+  const set = v => { cur = v; lock = true; el.scrollLeft = Math.round((v - min) / step) * SP; setTimeout(() => { lock = false; }, 60); };
   el.addEventListener('scroll', () => { if (lock) return;
     const i = Math.max(0, Math.min(n, Math.round(el.scrollLeft / SP))), v = +(min + i * step).toFixed(3);
     if (v !== cur) { cur = v; onChange(v); } }, { passive: true });
@@ -566,17 +710,27 @@ const fmtEv = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1)
 const dEv = makeDial($('dialEv'), -1, 1, 0.1, 0, v => { st.ev = v; $('evVal').textContent = fmtEv(v); });
 const dK = makeDial($('dialK'), 0, 100, 5, 100, v => { st.k = v / 100; $('kVal').textContent = v; });
 const dials = { ev: [$('dialEv'), dEv, 0], k: [$('dialK'), dK, 100] };
-document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
-  const key = c.dataset.dial;
-  if (c.classList.contains('on')) {
-    dials[key][1].set(dials[key][2]);
-    if (key === 'ev') { st.ev = 0; $('evVal').textContent = fmtEv(0); } else { st.k = 1; $('kVal').textContent = 100; }
-    flash(key === 'ev' ? '밝기 초기화' : '강도 초기화'); return;
-  }
-  document.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
-  Object.keys(dials).forEach(k2 => { dials[k2][0].style.display = k2 === key ? 'block' : 'none'; });
-  dials[key][1].layout(); dials[key][1].set(key === 'ev' ? st.ev : Math.round(st.k * 100));
-}));
+let openDial = null;
+function resetDial(key) {
+  dials[key][1].set(dials[key][2]);
+  if (key === 'ev') { st.ev = 0; $('evVal').textContent = fmtEv(0); } else { st.k = 1; $('kVal').textContent = 100; }
+  flash(key === 'ev' ? '밝기 초기화' : '강도 초기화');
+}
+document.querySelectorAll('.chip').forEach(c => {
+  let pressT = null, long = false;
+  c.addEventListener('pointerdown', () => { long = false; pressT = setTimeout(() => { long = true; resetDial(c.dataset.dial); }, 550); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => c.addEventListener(ev, () => clearTimeout(pressT)));
+  c.addEventListener('click', () => {
+    if (long) return;
+    const key = c.dataset.dial;
+    document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+    if (openDial === key) { openDial = null; $('dialbox').classList.remove('open'); $('zooms').style.display = ''; return; }
+    openDial = key; c.classList.add('on');
+    $('dialbox').classList.add('open'); $('zooms').style.display = 'none';
+    Object.keys(dials).forEach(k2 => { dials[k2][0].style.display = k2 === key ? 'block' : 'none'; });
+    dials[key][1].layout(); dials[key][1].set(key === 'ev' ? st.ev : Math.round(st.k * 100));
+  });
+});
 window.addEventListener('resize', () => { dEv.layout(); dK.layout(); dEv.set(st.ev); dK.set(Math.round(st.k * 100)); });
 
 let flashT;

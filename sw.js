@@ -1,7 +1,7 @@
 /* 디노 세븐 오프라인 캐시
    - 인터넷이 되면: 항상 최신 파일을 먼저 받아서 보여 줌 (업데이트 바로 반영)
    - 인터넷이 안 되거나 느리면(3초): 폰에 저장된 파일로 바로 실행 */
-const CACHE = 'dinoseven-v6';
+const CACHE = 'dinoseven-v7';
 const FILES = ['./', 'index.html', 'fx.js', 'worker.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

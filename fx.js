@@ -1,9 +1,10 @@
 /* 세븐캠 공통 색 처리 — 페이지(미리보기)와 worker(저장)가 같이 씀 */
 (function (root) {
   // 기종별 보정: 18 Pro는 기본 보정(선명도·HDR)이 더 강해서 더 세게 되돌림
+  // v2 피드백: 몽글(흐림) 거의 제거 · 색감 위주 · 덜 쨍하게(채도·대비 낮춤)
   var PROFILES = {
-    p17:   { soft: 0.62, mix: 0.75, bp: 0.040, toe: 1.18, green: 1.00, sat: 1.06 },
-    p18p:  { soft: 0.56, mix: 0.80, bp: 0.045, toe: 1.22, green: 1.15, sat: 1.05 }
+    p17:   { soft: 0.90, mix: 0.12, bp: 0.022, toe: 1.08, green: 1.00, sat: 0.93 },
+    p18p:  { soft: 0.88, mix: 0.16, bp: 0.026, toe: 1.11, green: 1.15, sat: 0.91 }
   };
   var PRESETS = {
     auto:  { gain: 1.00, glow: 0.12, thr: 0.74, warm: 1.0, forceDark: 0 },
@@ -21,8 +22,8 @@
   function layerInfo(profile, preset, dark) {
     var D = PROFILES[profile], S = PRESETS[preset];
     return {
-      soft: D.soft - 0.27 * dark,          // 줄였다 키우는 비율 (작을수록 몽글)
-      mix: Math.min(0.97, D.mix + 0.2 * dark),
+      soft: D.soft - 0.12 * dark,          // 줄였다 키우는 비율 (작을수록 몽글)
+      mix: Math.min(0.6, D.mix + 0.18 * dark),
       glowA: S.glow + 0.08 * dark,
       thr: S.thr
     };
@@ -42,11 +43,11 @@
     var L = layerInfo(profile, preset, dark);
     return {
       lut: lut,
-      sat: D.sat - 0.14 * dark,
-      warmR: 1 + 0.035 * S.warm,
-      warmB: 1 - 0.05 * S.warm,
+      sat: D.sat - 0.10 * dark,
+      warmR: 1 + 0.03 * S.warm,
+      warmB: 1 - 0.04 * S.warm,
       warmHi: S.warm > 1,
-      grain: 0.016 + 0.03 * dark,
+      grain: 0.006 + 0.014 * dark,
       gR: 0.22 * D.green, gG: 0.10 * D.green,
       glowA: L.glowA
     };
