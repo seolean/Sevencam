@@ -717,7 +717,12 @@ $('file').addEventListener('change', async e => {
   try { await DB.open(); await refreshList(); processQueue(); }
   catch (e) { alert('사진 보관함을 열지 못했어요. 사파리 개인정보 보호 모드라면 꺼 주세요.'); }
   startCam();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // 새 버전이 설치되면 한 번 자동 새로고침
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  }
 })();
 })();
 </script>
